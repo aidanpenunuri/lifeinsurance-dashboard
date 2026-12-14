@@ -61,6 +61,7 @@ test('savePolicy rejects non-positive / non-finite ap', () => {
 
 test('saveRecruit rejects empty name; setRecruitLicensed toggles by row', () => {
   installStubs();
+  const origErr = console.error; console.error = () => {}; // Zeepo unconfigured here
   try {
     assert.throws(() => Main.saveRecruit({ name: '  ' }));
     Main.saveRecruit({ name: 'Bo' });
@@ -72,7 +73,7 @@ test('saveRecruit rejects empty name; setRecruitLicensed toggles by row', () => 
     assert.strictEqual(d2.progress.licensed, 1);
     assert.strictEqual(d2.recruits.find(r => r.name === 'Cy').licensed, true);
     assert.strictEqual(d2.recruits.find(r => r.name === 'Bo').licensed, false);
-  } finally { removeStubs(); }
+  } finally { console.error = origErr; removeStubs(); }
 });
 
 test('previewPolicy delegates to parser; doGet serves Index', () => {
