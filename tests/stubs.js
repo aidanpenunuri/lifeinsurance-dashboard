@@ -1,0 +1,80 @@
+// Minimal in-memory fakes of Apps Script globals for Node tests.
+function installStubs(opts) {
+  opts = opts || {};
+  var props = Object.assign({}, opts.props || {});
+  var cache = {};
+  var sheets = {}; // name -> array of rows (row 0 = header)
+  var created = 0;
+  var logs = [];
+  var tz = null;
+
+  function fakeSheet(name) {
+    return {
+      getName: function () { return name; },
+      getLastRow: function () { return sheets[name].length; },
+      appendRow: function (row) { sheets[name].push(row.slice()); },
+      getRange: function (r, c, nr, nc) {
+        nr = nr || 1; nc = nc || 1;
+        return {
+          getValues: function () {
+            var out = [];
+            for (var i = 0; i < nr; i++) {
+              var row = sheets[name][r - 1 + i] || [];
+              var o = [];
+              for (var j = 0; j < nc; j++) o.push(row[c - 1 + j] === undefined ? '' : row[c - 1 + j]);
+              out.push(o);
+            }
+            return out;
+          },
+          setValue: function (v) {
+            while (sheets[name].length < r) sheets[name].push([]);
+            sheets[name][r - 1][c - 1] = v;
+          },
+          setValues: function (vals) {
+            vals.forEach(function (vr, i) {
+              while (sheets[name].length < r + i) sheets[name].push([]);
+              vr.forEach(function (v, j) { sheets[name][r - 1 + i][c - 1 + j] = v; });
+            });
+          }
+        };
+      }
+    };
+  }
+  var ss = {
+    getId: function () { return 'fake-sheet-id'; },
+    getSheetByName: function (n) { return sheets[n] ? fakeSheet(n) : null; },
+    insertSheet: function (n) { sheets[n] = []; return fakeSheet(n); },
+    getUrl: function () { return 'https://docs.google.com/spreadsheets/d/fake-sheet-id'; },
+    setSpreadsheetTimeZone: function (z) { tz = z; },
+    deleteSheet: function (sh) { delete sheets[sh.getName()]; },
+    getSheets: function () { return Object.keys(sheets).map(fakeSheet); }
+  };
+
+  global.PropertiesService = { getScriptProperties: function () { return {
+    getProperty: function (k) { return props[k] === undefined ? null : props[k]; },
+    setProperty: function (k, v) { props[k] = v; }
+  }; } };
+  global.CacheService = { getScriptCache: function () { return {
+    get: function (k) { return cache[k] === undefined ? null : cache[k]; },
+    put: function (k, v) { cache[k] = v; }
+  }; } };
+  global.SpreadsheetApp = {
+    create: function () { created++; sheets.Sheet1 = []; return ss; },
+    openById: function () { return ss; }
+  };
+  global.UrlFetchApp = { fetch: opts.fetch || function () { throw new Error('no network in tests'); } };
+  global.CalendarApp = { getDefaultCalendar: function () { return {
+    getEventsForDay: function () { return opts.calendarEvents || []; }
+  }; } };
+  global.Logger = { log: function (m) { logs.push(m); } };
+  global.Session = { getScriptTimeZone: function () { return 'America/New_York'; } };
+  global.HtmlService = { createHtmlOutputFromFile: function (f) {
+    return { file: f, setTitle: function () { return this; }, addMetaTag: function () { return this; } };
+  } };
+  return { props: props, cache: cache, sheets: sheets, logs: logs, getTz: function () { return tz; }, getCreated: function () { return created; } };
+}
+function removeStubs() {
+  ['PropertiesService', 'CacheService', 'SpreadsheetApp', 'UrlFetchApp', 'CalendarApp', 'Session', 'HtmlService', 'Logger']
+    .forEach(function (k) { delete global[k]; });
+}
+module.exports = { installStubs, removeStubs };
