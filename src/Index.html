@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1f2933; --muted:#7b8794; --accent:#2f6f5e; --track:#e4e7e4; --line:#ecebe6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
+  section { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; }
+  h2 { margin:0 0 14px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .row { margin-bottom:20px; } .row:last-child { margin-bottom:0; }
+  .label { color:var(--muted); font-size:14px; }
+  .big { font-size:34px; font-weight:700; letter-spacing:-.02em; }
+  .big small { font-size:20px; font-weight:500; color:var(--muted); }
+  .sub { font-size:15px; color:var(--muted); margin-top:2px; }
+  .bar { height:10px; background:var(--track); border-radius:6px; overflow:hidden; margin:8px 0 4px; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:6px; width:0; }
+  .pct { font-size:14px; color:var(--muted); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { padding:10px 0; border-bottom:1px solid var(--line); font-size:17px; }
+  li:last-child { border-bottom:0; }
+  li .t { display:inline-block; width:64px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .empty { color:var(--muted); font-size:16px; }
+  .warn { text-align:center; color:var(--muted); font-size:13px; margin:4px 0 16px; }
+  .actions { display:flex; gap:10px; }
+  button { font:inherit; border:0; border-radius:12px; padding:14px 16px; cursor:pointer; }
+  .actions button { flex:1; background:var(--accent); color:#fff; font-weight:600; }
+  button.secondary { background:var(--track); color:var(--ink); }
+  button.primary { background:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  form { margin-top:16px; display:none; }
+  form.open { display:block; }
+  textarea, input[type=text], input[type=number] { width:100%; font:inherit; padding:12px; border:1px solid #d5d9d5; border-radius:10px; margin:6px 0 12px; background:#fff; }
+  textarea { min-height:90px; resize:vertical; }
+  #btnRead { margin-bottom:12px; }
+  .btns { display:flex; gap:10px; }
+  .btns button { flex:1; }
+  .err { color:#b4443a; font-size:14px; min-height:18px; margin-bottom:8px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:14px; padding:4px 0; }
+  details label { display:flex; align-items:center; gap:12px; padding:10px 0; font-size:17px; }
+  details input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); }
+  details .hint { color:var(--muted); font-size:13px; margin-left:auto; }
+</style>
+</head>
+<body>
+<main>
+  <section id="goals">
+    <h2 id="monthLabel">Goals</h2>
+    <div class="row">
+      <div class="label">AP Written</div>
+      <div class="big"><span id="apWritten">—</span> <small>/ <span id="apGoal">—</span></small></div>
+      <div class="bar"><i id="apBar"></i></div>
+      <div class="pct" id="apPct"></div>
+    </div>
+    <div class="row">
+      <div class="label">Recruits</div>
+      <div class="big"><span id="committed">—</span> <small>/ <span id="recruitGoal">—</span></small></div>
+      <div class="sub" id="licensed">↳ 0 licensed</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Today</h2>
+    <ul id="events"></ul>
+  </section>
+
+  <section>
+    <h2>Priority</h2>
+    <ul id="priorities"></ul>
+  </section>
+
+  <div class="warn" id="warnings" hidden></div>
+
+  <section>
+    <div class="actions">
+      <button id="btnPolicy" type="button">+ Policy</button>
+      <button id="btnRecruit" type="button">+ Recruit</button>
+    </div>
+
+    <form id="policyForm" autocomplete="off">
+      <label class="label" for="raw">Paste the Discord message</label>
+      <textarea id="raw"></textarea>
+      <button type="button" class="secondary" id="btnRead">Read it</button>
+      <div id="policyFields" hidden>
+        <label class="label" for="client">Client</label>
+        <input type="text" id="client">
+        <label class="label" for="ap">AP (annual premium)</label>
+        <input type="number" id="ap" min="0" step="any" inputmode="decimal">
+      </div>
+      <div class="err" id="policyErr"></div>
+      <div class="btns">
+        <button type="button" class="secondary" id="policyCancel">Cancel</button>
+        <button type="submit" class="primary" id="policySave" disabled>Save</button>
+      </div>
+    </form>
+
+    <form id="recruitForm" autocomplete="off">
+      <label class="label" for="rname">Recruit name</label>
+      <input type="text" id="rname">
+      <div class="err" id="recruitErr"></div>
+      <div class="btns">
+        <button type="button" class="secondary" id="recruitCancel">Cancel</button>
+        <button type="submit" class="primary" id="recruitSave" disabled>Save</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <details id="recruitList">
+      <summary>This month's recruits</summary>
+      <div id="recruitItems"></div>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var run = function () { return google.script.run; };
+
+  function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+
+  function fillList(id, items, emptyText, render) {
+    var ul = $(id); ul.textContent = '';
+    if (!items || !items.length) {
+      var li = document.createElement('li'); li.className = 'empty'; li.textContent = emptyText; ul.appendChild(li); return;
+    }
+    items.forEach(function (it) { var li = document.createElement('li'); render(li, it); ul.appendChild(li); });
+  }
+
+  function render(d) {
+    var p = d.progress;
+    $('monthLabel').textContent = (p.monthLabel || '') + ' goals';
+    $('apWritten').textContent = money(p.apWritten);
+    $('apGoal').textContent = money(p.apGoal);
+    $('apBar').style.width = (p.apPct == null ? 0 : Math.min(100, p.apPct)) + '%';
+    $('apPct').textContent = p.apPct == null ? '—' : Math.round(p.apPct) + '%';
+    $('committed').textContent = p.committed;
+    $('recruitGoal').textContent = p.recruitGoal;
+    $('licensed').textContent = '↳ ' + p.licensed + ' licensed';
+
+    fillList('events', d.events, 'No appointments today', function (li, e) {
+      var t = document.createElement('span'); t.className = 't'; t.textContent = e.time;
+      li.appendChild(t); li.appendChild(document.createTextNode(e.title));
+    });
+    fillList('priorities', d.priorities, 'Nothing urgent — nice.', function (li, x) { li.textContent = x.text; });
+
+    var w = $('warnings');
+    w.hidden = !(d.warnings && d.warnings.length);
+    w.textContent = (d.warnings || []).join(' · ');
+
+    var box = $('recruitItems'); box.textContent = '';
+    (d.recruits || []).forEach(function (r) {
+      var lab = document.createElement('label');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!r.licensed;
+      cb.addEventListener('change', function () {
+        run().withSuccessHandler(load).withFailureHandler(function () { load(); })
+          .setRecruitLicensed(r.row, cb.checked);
+      });
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(r.name));
+      var h = document.createElement('span'); h.className = 'hint'; h.textContent = 'licensed';
+      lab.appendChild(h); box.appendChild(lab);
+    });
+    if (!(d.recruits || []).length) { var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No recruits yet this month'; box.appendChild(e); }
+  }
+
+  function load() {
+    run().withSuccessHandler(render).withFailureHandler(function (e) {
+      var w = $('warnings'); w.hidden = false; w.textContent = 'Could not load: ' + (e && e.message || e);
+    }).getDashboardData();
+  }
+
+  function toggle(form, other) {
+    $(other).classList.remove('open');
+    $(form).classList.toggle('open');
+  }
+  $('btnPolicy').onclick = function () { toggle('policyForm', 'recruitForm'); $('raw').focus(); };
+  $('btnRecruit').onclick = function () { toggle('recruitForm', 'policyForm'); $('rname').focus(); };
+  $('policyCancel').onclick = function () { resetPolicy(); };
+  $('recruitCancel').onclick = function () { resetRecruit(); };
+
+  function resetPolicy() {
+    $('policyForm').classList.remove('open');
+    $('raw').value = ''; $('client').value = ''; $('ap').value = '';
+    $('policyFields').hidden = true; $('policyErr').textContent = ''; $('policySave').disabled = true;
+  }
+  function resetRecruit() {
+    $('recruitForm').classList.remove('open');
+    $('rname').value = ''; $('recruitErr').textContent = ''; $('recruitSave').disabled = true;
+  }
+
+  function apValid() { var v = Number($('ap').value); return $('ap').value !== '' && isFinite(v) && v > 0; }
+  function syncSave() { $('policySave').disabled = !apValid(); }
+  $('ap').addEventListener('input', syncSave);
+
+  var timer = null;
+  function readIt() {
+    clearTimeout(timer);
+    var text = $('raw').value;
+    if (!text.trim()) return;
+    run().withSuccessHandler(function (r) {
+      $('policyFields').hidden = false;
+      $('client').value = (r && r.client) || '';
+      $('ap').value = (r && r.ap != null) ? r.ap : '';
+      $('policyErr').textContent = (r && r.ap != null) ? '' : 'Could not find an amount — enter AP.';
+      syncSave();
+    }).withFailureHandler(function (e) { $('policyErr').textContent = (e && e.message) || String(e); })
+      .previewPolicy(text);
+  }
+  $('btnRead').onclick = readIt;
+  $('raw').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(readIt, 600); });
+
+  $('policyForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!apValid()) return;
+    $('policySave').disabled = true;
+    run().withSuccessHandler(function () { resetPolicy(); load(); })
+      .withFailureHandler(function (e) { $('policyErr').textContent = (e && e.message) || String(e); syncSave(); })
+      .savePolicy({ client: $('client').value.trim(), ap: Number($('ap').value), raw: $('raw').value });
+  });
+
+  $('rname').addEventListener('input', function () { $('recruitSave').disabled = !$('rname').value.trim(); });
+  $('recruitForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('rname').value.trim(); if (!name) return;
+    $('recruitSave').disabled = true;
+    run().withSuccessHandler(function () { resetRecruit(); load(); })
+      .withFailureHandler(function (e) { $('recruitErr').textContent = (e && e.message) || String(e); $('recruitSave').disabled = false; })
+      .saveRecruit({ name: name });
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
