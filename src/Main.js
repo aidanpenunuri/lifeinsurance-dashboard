@@ -33,13 +33,13 @@ function getDashboardData() {
 
   var calEvents = [];
   try { calEvents = MAIN_dep_('Calendar', 'getTodayEvents')(); }
-  catch (e) { warnings.push('Calendar unavailable'); }
+  catch (e) { console.error('Calendar failed', e); warnings.push('Calendar unavailable'); }
 
   var priorities = [];
   try {
     var z = MAIN_dep_('Zeepo', 'fetchLeads')();
     priorities = MAIN_dep_('Priority', 'buildPriorities')(z.leads, calEvents, z.tasks, now);
-  } catch (e) { warnings.push('Leads unavailable'); }
+  } catch (e) { console.error('Zeepo/priorities failed', e); warnings.push('Leads unavailable'); }
 
   var monthRecruits = recruits.filter(function (r) {
     return r.committedDate && r.committedDate.getFullYear() === now.getFullYear() &&

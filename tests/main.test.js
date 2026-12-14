@@ -14,11 +14,15 @@ test('getDashboardData: Zeepo failure -> warning, still progress + events, plain
   installStubs({ calendarEvents: [ev('Standup', 10, 0), ev('Holiday', 0, 0, true)] });
   const orig = Zeepo.fetchLeads;
   Zeepo.fetchLeads = () => { throw new Error('boom'); };
+  const origErr = console.error; const logged = [];
+  console.error = (...a) => logged.push(a);
   try {
     Main.savePolicy({ client: 'Ann', ap: 1800, raw: 'x' });
     Main.saveRecruit({ name: 'Bo' });
     const d = Main.getDashboardData();
     assert.ok(d.warnings.includes('Leads unavailable'));
+    assert.strictEqual(logged.length, 1);
+    assert.strictEqual(logged[0][0], 'Zeepo/priorities failed');
     assert.strictEqual(d.progress.apWritten, 1800);
     assert.strictEqual(d.progress.committed, 1);
     assert.deepStrictEqual(d.events, [{ time: '10:00', title: 'Standup' }]);
@@ -28,7 +32,7 @@ test('getDashboardData: Zeepo failure -> warning, still progress + events, plain
     assert.strictEqual(d.recruits[0].licensed, false);
     assert.strictEqual(typeof d.recruits[0].row, 'number');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(d)), d);
-  } finally { Zeepo.fetchLeads = orig; removeStubs(); }
+  } finally { console.error = origErr; Zeepo.fetchLeads = orig; removeStubs(); }
 });
 
 test('getDashboardData: priorities from leads, plain JSON', () => {
