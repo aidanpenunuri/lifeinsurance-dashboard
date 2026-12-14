@@ -39,6 +39,7 @@ function getDashboardData() {
   try {
     var z = MAIN_dep_('Zeepo', 'fetchLeads')();
     priorities = MAIN_dep_('Priority', 'buildPriorities')(z.leads, calEvents, z.tasks, now);
+    if (z.tasksFailed) warnings.push('Tasks unavailable');
   } catch (e) { console.error('Zeepo/priorities failed', e); warnings.push('Leads unavailable'); }
 
   var monthRecruits = recruits.filter(function (r) {

@@ -118,6 +118,7 @@
 
 <script>
 (function () {
+  var timer = null, previewSeq = 0, apTouched = false, clientTouched = false;
   var $ = function (id) { return document.getElementById(id); };
   var run = function () { return google.script.run; };
 
@@ -157,8 +158,10 @@
       var lab = document.createElement('label');
       var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!r.licensed;
       cb.addEventListener('change', function () {
-        run().withSuccessHandler(load).withFailureHandler(function () { load(); })
-          .setRecruitLicensed(r.row, cb.checked);
+        run().withSuccessHandler(load).withFailureHandler(function () {
+          load();
+          var w = $('warnings'); w.hidden = false; w.textContent = 'Could not save licensed change — try again.';
+        }).setRecruitLicensed(r.row, cb.checked);
       });
       lab.appendChild(cb); lab.appendChild(document.createTextNode(r.name));
       var h = document.createElement('span'); h.className = 'hint'; h.textContent = 'licensed';
@@ -183,6 +186,7 @@
   $('recruitCancel').onclick = function () { resetRecruit(); };
 
   function resetPolicy() {
+    clearTimeout(timer); previewSeq++; apTouched = false; clientTouched = false;
     $('policyForm').classList.remove('open');
     $('raw').value = ''; $('client').value = ''; $('ap').value = '';
     $('policyFields').hidden = true; $('policyErr').textContent = ''; $('policySave').disabled = true;
@@ -194,18 +198,21 @@
 
   function apValid() { var v = Number($('ap').value); return $('ap').value !== '' && isFinite(v) && v > 0; }
   function syncSave() { $('policySave').disabled = !apValid(); }
-  $('ap').addEventListener('input', syncSave);
+  $('ap').addEventListener('input', function () { apTouched = true; syncSave(); });
+  $('client').addEventListener('input', function () { clientTouched = true; });
 
-  var timer = null;
+  // timer/previewSeq/touched flags are declared before resetPolicy runs (hoisted var).
   function readIt() {
     clearTimeout(timer);
     var text = $('raw').value;
     if (!text.trim()) return;
+    var seq = ++previewSeq;
     run().withSuccessHandler(function (r) {
+      if (seq !== previewSeq) return; // stale response (form reset or newer preview)
       $('policyFields').hidden = false;
-      $('client').value = (r && r.client) || '';
-      $('ap').value = (r && r.ap != null) ? r.ap : '';
-      $('policyErr').textContent = (r && r.ap != null) ? '' : 'Could not find an amount — enter AP.';
+      if (!clientTouched) $('client').value = (r && r.client) || '';
+      if (!apTouched) $('ap').value = (r && r.ap != null) ? r.ap : '';
+      $('policyErr').textContent = apValid() ? '' : 'Could not find an amount — enter AP.';
       syncSave();
     }).withFailureHandler(function (e) { $('policyErr').textContent = (e && e.message) || String(e); })
       .previewPolicy(text);

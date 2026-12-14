@@ -54,3 +54,8 @@ test('client from Name: label, inline segment', () => {
 test('client null when unlabelled', () => {
   assert.strictEqual(parsePolicyPost('AP: $2,400 John Smith').client, null);
 });
+
+test('digit-adjacent mp counts as monthly', () => {
+  assert.strictEqual(parsePolicyPost('$150mp').ap, 1800);
+  assert.strictEqual(parsePolicyPost('$150 mp').ap, 1800);
+});

@@ -70,3 +70,26 @@ test('fetchLeads maps, skips completed tasks, uses cache', () => {
   assert.ok(r2.tasks[0].dueDate instanceof Date);
   removeStubs();
 });
+
+test('fetchLeads: no sort params, per-location cache key, task failure tolerated', () => {
+  const urls = [];
+  const recent = new Date(Date.now() - 3600000).toISOString();
+  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L9' }, fetch: (url) => {
+    urls.push(url);
+    if (url.indexOf('/tasks') !== -1) return { getResponseCode: () => 500, getContentText: () => '' };
+    return { getResponseCode: () => 200, getContentText: () => JSON.stringify(
+      { contacts: [{ id: 'c1', firstName: 'Ann', dateAdded: recent }] }) };
+  } });
+  const origErr = console.error; const logged = [];
+  console.error = (...a) => logged.push(a);
+  try {
+    const r = Zeepo.fetchLeads();
+    assert.ok(!/sortBy|sortOrder/.test(urls[0]));
+    assert.strictEqual(r.leads.length, 1);
+    assert.strictEqual(r.tasks.length, 0);
+    assert.strictEqual(r.tasksFailed, true);
+    assert.strictEqual(logged.length, 1);
+    assert.ok(st.cache['zeepo_v1_L9']);
+    assert.strictEqual(Zeepo.fetchLeads().tasksFailed, true); // revived from cache
+  } finally { console.error = origErr; removeStubs(); }
+});

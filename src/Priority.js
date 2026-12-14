@@ -57,7 +57,7 @@ function buildPriorities(leads, events, tasks, now) {
     if (apptLeads[i] || l.lastContact || !(l.dateAdded instanceof Date)) return;
     var ms = now.getTime() - l.dateAdded.getTime();
     if (ms > PRIORITY_NEW_WINDOW_HOURS * 3600000) return;
-    fresh.push({ added: l.dateAdded.getTime(), hours: Math.floor(ms / 3600000), name: l.name });
+    fresh.push({ added: l.dateAdded.getTime(), hours: Math.max(0, Math.floor(ms / 3600000)), name: l.name });
   });
   fresh.sort(function (a, b) { return a.added - b.added; });
 

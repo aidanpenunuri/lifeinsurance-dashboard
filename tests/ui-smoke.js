@@ -1,4 +1,5 @@
 // UI smoke check (run with `npm run smoke`; not part of `npm test`).
+// Needs Playwright (preinstalled here; elsewhere `npm i -D playwright`).
 const { chromium } = require('playwright');
 const path = require('path');
 const assert = require('assert');

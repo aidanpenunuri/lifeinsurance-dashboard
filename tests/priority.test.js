@@ -69,3 +69,8 @@ test('order and cap of 5', () => {
   assert.strictEqual(r[1].text, 'Overdue: T-older — C');
   assert.strictEqual(r[3].text, 'Call back N2 — new lead, 40h untouched');
 });
+
+test('future dateAdded clamps hours to 0', () => {
+  const out = buildPriorities([lead({ name: 'Fut', dateAdded: hoursAgo(-1) })], [], [], now);
+  assert.match(out[0].text, /0h untouched/);
+});

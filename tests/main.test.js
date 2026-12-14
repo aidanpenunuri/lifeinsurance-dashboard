@@ -84,3 +84,16 @@ test('previewPolicy delegates to parser; doGet serves Index', () => {
     assert.strictEqual(Main.doGet().file, 'Index');
   } finally { removeStubs(); }
 });
+
+test('getDashboardData: tasksFailed -> "Tasks unavailable" warning, leads still used', () => {
+  installStubs({ calendarEvents: [] });
+  const orig = Zeepo.fetchLeads;
+  Zeepo.fetchLeads = () => ({
+    leads: [{ id: '1', name: 'New Guy', email: '', phone: '', dateAdded: new Date(Date.now() - 5 * 3600000), lastContact: null }],
+    tasks: [], tasksFailed: true });
+  try {
+    const d = Main.getDashboardData();
+    assert.deepStrictEqual(d.warnings, ['Tasks unavailable']);
+    assert.strictEqual(d.priorities.length, 1);
+  } finally { Zeepo.fetchLeads = orig; removeStubs(); }
+});

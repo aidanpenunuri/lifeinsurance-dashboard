@@ -1,6 +1,6 @@
 // Pure logic: runs in Apps Script (globals) and Node (module.exports).
 
-var MONTHLY_SUFFIX = '\\s*(?:\\/\\s*mo(?:nth)?\\b|per\\s+month|monthly|\\bmp\\b|a\\s+month)';
+var MONTHLY_SUFFIX = '\\s*(?:\\/\\s*mo(?:nth)?\\b|per\\s+month|monthly|(?:\\bmp\\b|(?<=\\d)mp\\b)|a\\s+month)';
 var AMOUNT = '\\$\\s*([\\d,]+(?:\\.\\d+)?)';
 
 function toNumber_(s) {

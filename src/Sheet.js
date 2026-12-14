@@ -14,12 +14,21 @@ function SHEET_open_() {
     ss = SpreadsheetApp.openById(id);
   } else {
     ss = SpreadsheetApp.create('Life Insurance Dashboard');
+    ss.setSpreadsheetTimeZone(Session.getScriptTimeZone());
     props.setProperty('SHEET_ID', ss.getId());
   }
   return ss;
 }
 
+// Run this from the editor: creates the spreadsheet/tabs and logs where it is.
 function setupSheet() {
+  var ss = SHEET_ensure_();
+  Logger.log('Script time zone: ' + Session.getScriptTimeZone());
+  Logger.log('Spreadsheet URL: ' + ss.getUrl());
+  return ss;
+}
+
+function SHEET_ensure_() {
   var ss = SHEET_open_();
   Object.keys(SHEET_TABS).forEach(function (name) {
     if (!ss.getSheetByName(name)) {
@@ -31,11 +40,13 @@ function setupSheet() {
       }
     }
   });
+  var def = ss.getSheetByName('Sheet1'); // default empty tab of a new spreadsheet
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   return ss;
 }
 
 function SHEET_rows_(name) {
-  var sh = setupSheet().getSheetByName(name);
+  var sh = SHEET_ensure_().getSheetByName(name);
   var last = sh.getLastRow();
   if (last < 2) return [];
   var vals = sh.getRange(2, 1, last - 1, SHEET_TABS[name].length).getValues();
@@ -65,20 +76,25 @@ function readRecruits() {
 
 function readSettings() {
   var s = {};
-  SHEET_rows_('Settings').forEach(function (r) { s[String(r.v[0])] = r.v[1]; });
+  SHEET_rows_('Settings').forEach(function (r) {
+    var raw = String(r.v[0]).trim();
+    var norm = raw.toLowerCase().replace(/\s+/g, '');
+    var key = norm === 'apgoal' ? 'apGoal' : norm === 'recruitgoal' ? 'recruitGoal' : raw;
+    s[key] = r.v[1];
+  });
   return s;
 }
 
 function appendPolicy(p) {
-  setupSheet().getSheetByName('Policies').appendRow([new Date(), p.client || '', Number(p.ap), p.raw || '']);
+  SHEET_ensure_().getSheetByName('Policies').appendRow([new Date(), p.client || '', Number(p.ap), p.raw || '']);
 }
 
 function appendRecruit(name) {
-  setupSheet().getSheetByName('Recruits').appendRow([name, new Date(), false]);
+  SHEET_ensure_().getSheetByName('Recruits').appendRow([name, new Date(), false]);
 }
 
 function setRecruitLicensedRow(row, licensed) {
-  var sh = setupSheet().getSheetByName('Recruits');
+  var sh = SHEET_ensure_().getSheetByName('Recruits');
   if (row < 2 || row > sh.getLastRow()) throw new Error('Invalid recruit row');
   sh.getRange(row, 3).setValue(!!licensed);
 }
