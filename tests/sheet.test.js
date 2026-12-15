@@ -29,3 +29,15 @@ test('readSettings: trims, case-insensitive, accepts spaced names', () => {
     assert.deepStrictEqual(Sheet.readSettings(), { apGoal: 7, recruitGoal: 2 });
   } finally { removeStubs(); }
 });
+
+test('writeSettings: updates existing goal rows (any spelling), adds missing ones', () => {
+  const st = installStubs();
+  try {
+    Sheet.setupSheet();
+    st.sheets.Settings.length = 1;
+    st.sheets.Settings.push(['AP Goal ', 5000], ['note', 'keep me']);
+    Sheet.writeSettings({ apGoal: 30000, recruitGoal: 6 });
+    assert.deepStrictEqual(Sheet.readSettings(), { apGoal: 30000, note: 'keep me', recruitGoal: 6 });
+    assert.strictEqual(st.sheets.Settings.length, 4); // header + 3 rows, no duplicate apGoal
+  } finally { removeStubs(); }
+});

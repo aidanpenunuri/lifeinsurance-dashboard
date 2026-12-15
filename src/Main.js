@@ -72,9 +72,15 @@ function saveRecruit(r) {
   MAIN_dep_('Sheet', 'appendRecruit')(name);
 }
 
+function saveGoals(g) {
+  var ok = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0; };
+  if (!g || !ok(g.apGoal) || !ok(g.recruitGoal)) throw new Error('Goals must be numbers, 0 or more');
+  MAIN_dep_('Sheet', 'writeSettings')({ apGoal: g.apGoal, recruitGoal: g.recruitGoal });
+}
+
 function setRecruitLicensed(row, licensed) {
   MAIN_dep_('Sheet', 'setRecruitLicensedRow')(Number(row), !!licensed);
 }
 
 if (typeof module !== 'undefined') module.exports = { doGet, getDashboardData, previewPolicy,
-  savePolicy, saveRecruit, setRecruitLicensed };
+  savePolicy, saveRecruit, saveGoals, setRecruitLicensed };

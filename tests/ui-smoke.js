@@ -18,7 +18,7 @@ const stub = (d) => `
     var s = {}, ok, fail;
     var h = { withSuccessHandler: function (f) { ok = f; return h; }, withFailureHandler: function (f) { fail = f; return h; } };
     var data = ${JSON.stringify(d)};
-    ['getDashboardData','previewPolicy','savePolicy','saveRecruit','setRecruitLicensed'].forEach(function (n) {
+    ['getDashboardData','previewPolicy','savePolicy','saveRecruit','saveGoals','setRecruitLicensed'].forEach(function (n) {
       h[n] = function () {
         var args = [].slice.call(arguments); window.__calls.push([n].concat(args));
         var res = n === 'getDashboardData' ? data : n === 'previewPolicy' ? { ap: 1800, client: 'Jane Doe' } : null;
@@ -42,6 +42,9 @@ const stub = (d) => `
       assert.strictEqual(await page.textContent('#apWritten'), '$3,000');
       assert.strictEqual(await page.textContent('#apGoal'), '$30,000');
       assert.strictEqual(await page.textContent('#apPct'), '10%');
+      assert.strictEqual(await page.getAttribute('#apArc', 'stroke-dasharray'), '10 100');
+      assert.strictEqual(await page.textContent('#recruitPct'), '67%');
+      assert.strictEqual(await page.getAttribute('#recruitArc', 'stroke-dasharray'), '67 100');
       assert.strictEqual(await page.locator('#events li').count(), 2);
       assert.strictEqual(await page.locator('#priorities li').count(), 5);
       assert.ok((await page.textContent('#licensed')).includes('2 licensed'));
@@ -65,6 +68,17 @@ const stub = (d) => `
         const call = await page.evaluate(() => window.__calls.filter(c => c[0] === 'savePolicy')[0]);
         assert.strictEqual(typeof call[1].ap, 'number');
         assert.strictEqual(call[1].ap, 1800);
+
+        // goals editor: prefilled from current goals, saves numbers
+        await page.click('#btnGoals');
+        assert.strictEqual(await page.inputValue('#goalAp'), '30000');
+        assert.strictEqual(await page.inputValue('#goalRecruits'), '6');
+        await page.fill('#goalAp', '40000');
+        await page.screenshot({ path: path.join(shots, 'mobile-goals.png') });
+        await page.click('#goalsSave');
+        await page.waitForFunction(() => !document.getElementById('goalsForm').classList.contains('open'));
+        const g = await page.evaluate(() => window.__calls.filter(c => c[0] === 'saveGoals')[0]);
+        assert.deepStrictEqual(g[1], { apGoal: 40000, recruitGoal: 6 });
       }
       await page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
       await ctx.close();
@@ -81,6 +95,7 @@ const stub = (d) => `
     assert.strictEqual(await page.textContent('#events li'), 'No appointments today');
     assert.strictEqual(await page.textContent('#priorities li'), 'Nothing urgent — nice.');
     assert.strictEqual(await page.textContent('#apPct'), '—');
+    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('apArc')).opacity), '0');
     assert.ok(!(await page.isVisible('#warnings')));
     await page.screenshot({ path: path.join(shots, 'mobile-empty.png'), fullPage: true });
     console.log('UI smoke OK');

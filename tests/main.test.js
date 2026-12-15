@@ -97,3 +97,19 @@ test('getDashboardData: tasksFailed -> "Tasks unavailable" warning, leads still 
     assert.strictEqual(d.priorities.length, 1);
   } finally { Zeepo.fetchLeads = orig; removeStubs(); }
 });
+
+test('saveGoals: saves numbers, shows up in progress; rejects bad input', () => {
+  installStubs({ calendarEvents: [] });
+  const origErr = console.error; console.error = () => {};
+  try {
+    Main.saveGoals({ apGoal: 30000, recruitGoal: 6 });
+    const p = Main.getDashboardData().progress;
+    assert.strictEqual(p.apGoal, 30000);
+    assert.strictEqual(p.recruitGoal, 6);
+    Main.saveGoals({ apGoal: 0, recruitGoal: 0 }); // zero allowed (means "no goal")
+    assert.throws(() => Main.saveGoals({ apGoal: -1, recruitGoal: 6 }));
+    assert.throws(() => Main.saveGoals({ apGoal: '30000', recruitGoal: 6 }));
+    assert.throws(() => Main.saveGoals({ apGoal: 30000, recruitGoal: NaN }));
+    assert.throws(() => Main.saveGoals(null));
+  } finally { console.error = origErr; removeStubs(); }
+});

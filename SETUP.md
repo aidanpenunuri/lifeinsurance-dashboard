@@ -25,7 +25,7 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 1. In the editor, pick the function `setupSheet` from the dropdown and click **Run**.
 2. Approve the permissions when asked (Sheets and Calendar; the "unverified app" warning is normal for your own script: Advanced → Go to Dashboard).
 3. Open **Execution log** and check it shows `Script time zone:` with your own time zone. If it is wrong, fix it under **Project Settings → Time zone**, then run `setupSheet` again.
-4. The spreadsheet is called "Life Insurance Dashboard" in your Google Drive; its URL is also in the log (`Spreadsheet URL:`). Open it, go to the **Settings** tab, and enter your goals: `apGoal` (e.g. 30000) and `recruitGoal` (e.g. 6).
+4. The spreadsheet is called "Life Insurance Dashboard" in your Google Drive; its URL is also in the log (`Spreadsheet URL:`). You don't need to edit it by hand: set your monthly goals on the dashboard with **Edit goals** (they're saved to the sheet's **Settings** tab).
 
 ## 5. Publish it
 1. Click **Deploy → New deployment → Web app**.

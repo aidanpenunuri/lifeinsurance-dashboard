@@ -11,14 +11,22 @@
   main { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
   section { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; }
   h2 { margin:0 0 14px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-  .row { margin-bottom:20px; } .row:last-child { margin-bottom:0; }
   .label { color:var(--muted); font-size:14px; }
-  .big { font-size:34px; font-weight:700; letter-spacing:-.02em; }
-  .big small { font-size:20px; font-weight:500; color:var(--muted); }
   .sub { font-size:15px; color:var(--muted); margin-top:2px; }
-  .bar { height:10px; background:var(--track); border-radius:6px; overflow:hidden; margin:8px 0 4px; }
-  .bar i { display:block; height:100%; background:var(--accent); border-radius:6px; width:0; }
-  .pct { font-size:14px; color:var(--muted); }
+  .head { display:flex; align-items:baseline; justify-content:space-between; }
+  .head h2 { margin-bottom:10px; }
+  .link { background:none; padding:4px 0; color:var(--accent); font-size:14px; font-weight:600; }
+  .gauges { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .gauge { text-align:center; min-width:0; }
+  .gauge svg { width:100%; max-width:200px; display:block; margin:6px auto 0; overflow:visible; }
+  .gauge .track, .gauge .fill { fill:none; stroke-width:14; stroke-linecap:round; }
+  .gauge .track { stroke:var(--track); }
+  .gauge .fill { stroke:var(--accent); transition:stroke-dasharray .6s ease; }
+  .gauge .val { font-size:clamp(18px, 5.6vw, 26px); font-weight:700; letter-spacing:-.02em; margin-top:-42px; line-height:1.1; position:relative; }
+  .gauge .of { font-size:14px; color:var(--muted); position:relative; }
+  .pct { font-size:14px; color:var(--accent); font-weight:600; margin-top:6px; }
+  .gauge .sub { font-size:14px; }
+  #goalsForm .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   ul { list-style:none; margin:0; padding:0; }
   li { padding:10px 0; border-bottom:1px solid var(--line); font-size:17px; }
   li:last-child { border-bottom:0; }
@@ -48,18 +56,41 @@
 <body>
 <main>
   <section id="goals">
-    <h2 id="monthLabel">Goals</h2>
-    <div class="row">
-      <div class="label">AP Written</div>
-      <div class="big"><span id="apWritten">—</span> <small>/ <span id="apGoal">—</span></small></div>
-      <div class="bar"><i id="apBar"></i></div>
-      <div class="pct" id="apPct"></div>
+    <div class="head">
+      <h2 id="monthLabel">Goals</h2>
+      <button type="button" class="link" id="btnGoals">Edit goals</button>
     </div>
-    <div class="row">
-      <div class="label">Recruits</div>
-      <div class="big"><span id="committed">—</span> <small>/ <span id="recruitGoal">—</span></small></div>
-      <div class="sub" id="licensed">↳ 0 licensed</div>
+    <div class="gauges">
+      <div class="gauge">
+        <div class="label">AP Written</div>
+        <svg viewBox="0 0 200 108" aria-hidden="true"><path class="track" d="M15 100 A85 85 0 0 1 185 100" pathLength="100"/><path class="fill" id="apArc" d="M15 100 A85 85 0 0 1 185 100" pathLength="100" stroke-dasharray="0 100"/></svg>
+        <div class="val" id="apWritten">—</div>
+        <div class="of">of <span id="apGoal">—</span></div>
+        <div class="pct" id="apPct"></div>
+      </div>
+      <div class="gauge">
+        <div class="label">Recruits</div>
+        <svg viewBox="0 0 200 108" aria-hidden="true"><path class="track" d="M15 100 A85 85 0 0 1 185 100" pathLength="100"/><path class="fill" id="recruitArc" d="M15 100 A85 85 0 0 1 185 100" pathLength="100" stroke-dasharray="0 100"/></svg>
+        <div class="val" id="committed">—</div>
+        <div class="of">of <span id="recruitGoal">—</span></div>
+        <div class="pct" id="recruitPct"></div>
+        <div class="sub" id="licensed">↳ 0 licensed</div>
+      </div>
     </div>
+
+    <form id="goalsForm" autocomplete="off">
+      <div class="two">
+        <div><label class="label" for="goalAp">AP goal ($)</label>
+          <input type="number" id="goalAp" min="0" step="any" inputmode="decimal"></div>
+        <div><label class="label" for="goalRecruits">Recruit goal</label>
+          <input type="number" id="goalRecruits" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="err" id="goalsErr"></div>
+      <div class="btns">
+        <button type="button" class="secondary" id="goalsCancel">Cancel</button>
+        <button type="submit" class="primary" id="goalsSave">Save goals</button>
+      </div>
+    </form>
   </section>
 
   <section>
@@ -118,7 +149,7 @@
 
 <script>
 (function () {
-  var timer = null, previewSeq = 0, apTouched = false, clientTouched = false;
+  var timer = null, previewSeq = 0, apTouched = false, clientTouched = false, last = null;
   var $ = function (id) { return document.getElementById(id); };
   var run = function () { return google.script.run; };
 
@@ -137,10 +168,11 @@
     $('monthLabel').textContent = (p.monthLabel || '') + ' goals';
     $('apWritten').textContent = money(p.apWritten);
     $('apGoal').textContent = money(p.apGoal);
-    $('apBar').style.width = (p.apPct == null ? 0 : Math.min(100, p.apPct)) + '%';
-    $('apPct').textContent = p.apPct == null ? '—' : Math.round(p.apPct) + '%';
+    last = d;
+    gauge('apArc', 'apPct', p.apPct);
     $('committed').textContent = p.committed;
     $('recruitGoal').textContent = p.recruitGoal;
+    gauge('recruitArc', 'recruitPct', p.recruitPct);
     $('licensed').textContent = '↳ ' + p.licensed + ' licensed';
 
     fillList('events', d.events, 'No appointments today', function (li, e) {
@@ -170,6 +202,15 @@
     if (!(d.recruits || []).length) { var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No recruits yet this month'; box.appendChild(e); }
   }
 
+  // Fill a half-circle gauge; caps the arc at 100% but shows the real percent.
+  function gauge(arcId, pctId, pct) {
+    var f = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+    var arc = $(arcId);
+    arc.setAttribute('stroke-dasharray', f + ' 100');
+    arc.style.opacity = f > 0 ? 1 : 0; // hide the round-cap dot at 0%
+    $(pctId).textContent = pct == null ? '—' : Math.round(pct) + '%';
+  }
+
   function load() {
     run().withSuccessHandler(render).withFailureHandler(function (e) {
       var w = $('warnings'); w.hidden = false; w.textContent = 'Could not load: ' + (e && e.message || e);
@@ -181,6 +222,26 @@
     $(form).classList.toggle('open');
   }
   $('btnPolicy').onclick = function () { toggle('policyForm', 'recruitForm'); $('raw').focus(); };
+
+  function closeGoals() { $('goalsForm').classList.remove('open'); $('goalsErr').textContent = ''; }
+  $('btnGoals').onclick = function () {
+    var f = $('goalsForm');
+    if (f.classList.contains('open')) { closeGoals(); return; }
+    var p = last && last.progress;
+    $('goalAp').value = p && p.apGoal ? p.apGoal : '';
+    $('goalRecruits').value = p && p.recruitGoal ? p.recruitGoal : '';
+    f.classList.add('open'); $('goalAp').focus();
+  };
+  $('goalsCancel').onclick = closeGoals;
+  $('goalsForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var ap = Number($('goalAp').value || 0), rc = Number($('goalRecruits').value || 0);
+    if (!isFinite(ap) || ap < 0 || !isFinite(rc) || rc < 0) { $('goalsErr').textContent = 'Goals must be 0 or more.'; return; }
+    $('goalsSave').disabled = true;
+    run().withSuccessHandler(function () { $('goalsSave').disabled = false; closeGoals(); load(); })
+      .withFailureHandler(function (e) { $('goalsSave').disabled = false; $('goalsErr').textContent = (e && e.message) || String(e); })
+      .saveGoals({ apGoal: ap, recruitGoal: rc });
+  });
   $('btnRecruit').onclick = function () { toggle('recruitForm', 'policyForm'); $('rname').focus(); };
   $('policyCancel').onclick = function () { resetPolicy(); };
   $('recruitCancel').onclick = function () { resetRecruit(); };

@@ -74,15 +74,28 @@ function readRecruits() {
   });
 }
 
+// "AP Goal ", "apgoal" -> "apGoal"; other keys are just trimmed.
+function SHEET_settingKey_(v) {
+  var raw = String(v).trim();
+  var norm = raw.toLowerCase().replace(/\s+/g, '');
+  return norm === 'apgoal' ? 'apGoal' : norm === 'recruitgoal' ? 'recruitGoal' : raw;
+}
+
 function readSettings() {
   var s = {};
-  SHEET_rows_('Settings').forEach(function (r) {
-    var raw = String(r.v[0]).trim();
-    var norm = raw.toLowerCase().replace(/\s+/g, '');
-    var key = norm === 'apgoal' ? 'apGoal' : norm === 'recruitgoal' ? 'recruitGoal' : raw;
-    s[key] = r.v[1];
-  });
+  SHEET_rows_('Settings').forEach(function (r) { s[SHEET_settingKey_(r.v[0])] = r.v[1]; });
   return s;
+}
+
+// Updates each key's existing row (matched like readSettings), or appends one.
+function writeSettings(values) {
+  var sh = SHEET_ensure_().getSheetByName('Settings');
+  var rows = SHEET_rows_('Settings');
+  Object.keys(values).forEach(function (key) {
+    var hit = rows.filter(function (r) { return SHEET_settingKey_(r.v[0]) === key; })[0];
+    if (hit) sh.getRange(hit.row, 2).setValue(values[key]);
+    else sh.appendRow([key, values[key]]);
+  });
 }
 
 function appendPolicy(p) {
@@ -100,4 +113,4 @@ function setRecruitLicensedRow(row, licensed) {
 }
 
 if (typeof module !== 'undefined') module.exports = { setupSheet, readPolicies, readRecruits,
-  readSettings, appendPolicy, appendRecruit, setRecruitLicensedRow };
+  readSettings, writeSettings, appendPolicy, appendRecruit, setRecruitLicensedRow };
