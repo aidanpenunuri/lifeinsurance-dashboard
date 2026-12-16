@@ -5,7 +5,7 @@ const path = require('path');
 const assert = require('assert');
 
 const data = {
-  progress: { apWritten: 3000, apGoal: 30000, apPct: 10, committed: 4, licensed: 2, recruitGoal: 6, recruitPct: 67, monthLabel: 'December' },
+  progress: { apWritten: 3000, apGoal: 30000, apPct: 10, committed: 4, licensed: 2, recruitGoal: 6, recruitPct: 67, pacePct: 52, monthLabel: 'December' },
   events: [{ time: '10:00', title: 'John Smith — needs analysis' }, { time: '1:30', title: 'Maria Lopez — app review' }],
   priorities: [1, 2, 3, 4, 5].map(i => ({ text: 'Priority item ' + i + ' — call back lead', kind: 'lead' })),
   recruits: [{ row: 2, name: 'Alex Kim', licensed: true }, { row: 3, name: 'Sam Ortiz', licensed: false }],
@@ -41,9 +41,12 @@ const stub = (d) => `
       await page.waitForSelector('#events li');
       assert.strictEqual(await page.textContent('#apWritten'), '$3,000');
       assert.strictEqual(await page.textContent('#apGoal'), '$30,000');
-      assert.strictEqual(await page.textContent('#apPct'), '10%');
+      assert.strictEqual(await page.textContent('#apPct'), '10% · behind pace');
+      assert.ok(await page.$eval('#apPct', e => e.classList.contains('behind')));
+      assert.strictEqual(await page.getAttribute('#apPace', 'visibility'), 'visible');
+      assert.ok(await page.textContent('.gauge .label') === 'Issue Paid Premium');
       assert.strictEqual(await page.getAttribute('#apArc', 'stroke-dasharray'), '10 100');
-      assert.strictEqual(await page.textContent('#recruitPct'), '67%');
+      assert.strictEqual(await page.textContent('#recruitPct'), '67% · on pace');
       assert.strictEqual(await page.getAttribute('#recruitArc', 'stroke-dasharray'), '67 100');
       assert.strictEqual(await page.locator('#events li').count(), 2);
       assert.strictEqual(await page.locator('#priorities li').count(), 5);
@@ -95,6 +98,7 @@ const stub = (d) => `
     assert.strictEqual(await page.textContent('#events li'), 'No appointments today');
     assert.strictEqual(await page.textContent('#priorities li'), 'Nothing urgent — nice.');
     assert.strictEqual(await page.textContent('#apPct'), '—');
+    assert.strictEqual(await page.getAttribute('#apPace', 'visibility'), 'hidden');
     assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('apArc')).opacity), '0');
     assert.ok(!(await page.isVisible('#warnings')));
     await page.screenshot({ path: path.join(shots, 'mobile-empty.png'), fullPage: true });
