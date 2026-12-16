@@ -193,3 +193,48 @@ test('saveContact/addContact take the script lock and release it', () => {
     assert.deepStrictEqual(st.lockCalls, ['wait:10000', 'release', 'wait:10000', 'release']);
   } finally { Zeepo.fetchContacts = orig; removeStubs(); }
 });
+
+test('Zeepo outage: previously saved zeepo Follow up still listed, in priorities, and saveable', () => {
+  installStubs({ calendarEvents: [] });
+  const orig = Zeepo.fetchContacts;
+  const origErr = console.error; console.error = () => {};
+  try {
+    Zeepo.fetchContacts = () => ({ contacts: [zc({ dateAdded: new Date(2020, 0, 1) })] });
+    Main.saveContact({ id: 'z1', status: 'Follow up', followUp: '' });
+    Zeepo.fetchContacts = () => { throw new Error('boom'); };
+    const r = Main.getContacts();
+    assert.deepStrictEqual(r.warnings, ['Leads unavailable']);
+    assert.strictEqual(r.contacts.length, 1);
+    assert.strictEqual(r.contacts[0].id, 'z1');
+    assert.strictEqual(r.contacts[0].origin, 'zeepo');
+    assert.strictEqual(r.contacts[0].name, 'Zed');
+    assert.strictEqual(r.contacts[0].status, 'Follow up');
+    const d = Main.getDashboardData();
+    assert.strictEqual(d.priorities.length, 1);
+    assert.match(d.priorities[0].text, /Zed/);
+    const saved = Main.saveContact({ id: 'z1', status: 'Sold', notes: 'done' });
+    assert.strictEqual(saved.status, 'Sold');
+    assert.strictEqual(Main.getContacts().contacts[0].notes, 'done');
+  } finally { console.error = origErr; Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('getContacts: truncated Zeepo result -> warning', () => {
+  installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [zc()], truncated: true });
+  try {
+    assert.deepStrictEqual(Main.getContacts().warnings, ['Showing first 5,000 Zeepo contacts']);
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('saveContact: Zeepo fetch happens before the lock is taken', () => {
+  const st = installStubs();
+  const orig = Zeepo.fetchContacts;
+  let lockAtFetch = null;
+  Zeepo.fetchContacts = () => { lockAtFetch = st.lockCalls.length; return { contacts: [zc()] }; };
+  try {
+    Main.saveContact({ id: 'z1', status: 'New' });
+    assert.strictEqual(lockAtFetch, 0);
+    assert.deepStrictEqual(st.lockCalls, ['wait:10000', 'release']);
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});

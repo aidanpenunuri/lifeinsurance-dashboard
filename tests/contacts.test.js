@@ -8,7 +8,7 @@ test('CONTACT_STATUSES order', () => {
   assert.deepStrictEqual(CONTACT_STATUSES, ['New', 'Appointment Scheduled', 'Follow up', 'Sold', 'Old', 'Blocked']);
 });
 
-test('mergeContacts: defaults, records, manual, sort, bad status, deleted zeepo', () => {
+test('mergeContacts: defaults, records, manual, sort, bad status, sheet-only zeepo record kept', () => {
   const fu = new Date(2026, 5, 1);
   const recs = [
     { row: 2, id: 'a', source: 'zeepo', status: 'Follow up', notes: 'n', followUp: fu },
@@ -17,7 +17,7 @@ test('mergeContacts: defaults, records, manual, sort, bad status, deleted zeepo'
     { row: 5, id: 'gone', source: 'zeepo', status: 'Sold', notes: '', followUp: null }
   ];
   const out = mergeContacts([z('a', new Date(2026, 0, 1)), z('b', new Date(2026, 0, 9)), z('c', null)], recs);
-  assert.deepStrictEqual(out.map(c => c.id), ['b', 'm-1', 'a', 'c']);
+  assert.deepStrictEqual(out.map(c => c.id), ['b', 'm-1', 'a', 'c', 'gone']);
   const by = id => out.filter(c => c.id === id)[0];
   assert.strictEqual(by('a').status, 'Follow up');
   assert.strictEqual(by('a').notes, 'n');
@@ -27,6 +27,11 @@ test('mergeContacts: defaults, records, manual, sort, bad status, deleted zeepo'
   assert.strictEqual(by('c').status, 'New');
   assert.strictEqual(by('c').notes, '');
   assert.strictEqual(by('c').followUp, null);
+  const g = by('gone');
+  assert.strictEqual(g.origin, 'zeepo');
+  assert.strictEqual(g.status, 'Sold');
+  assert.strictEqual(g.address, '');
+  assert.strictEqual(g.leadSource, '');
   const m = by('m-1');
   assert.strictEqual(m.origin, 'manual');
   assert.strictEqual(m.name, 'Man');

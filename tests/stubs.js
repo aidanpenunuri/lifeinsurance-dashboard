@@ -9,14 +9,19 @@ function installStubs(opts) {
   var tz = null;
   var formats = {};
   var lockCalls = [];
+  var maxRows = {}; // name -> grid size (new tabs have 1000 rows, like Sheets)
+  function mr(n) { return maxRows[n] === undefined ? 1000 : maxRows[n]; }
 
   function fakeSheet(name) {
     return {
       getName: function () { return name; },
+      getMaxRows: function () { return mr(name); },
+      insertRowsAfter: function (after, n) { if (after > mr(name)) throw new Error('Row out of range'); maxRows[name] = mr(name) + n; },
       getLastRow: function () { return sheets[name].length; },
       appendRow: function (row) { sheets[name].push(row.slice()); },
       getRange: function (r, c, nr, nc) {
         nr = nr || 1; nc = nc || 1;
+        if (r < 1 || c < 1 || r + nr - 1 > mr(name)) throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
         return {
           setNumberFormat: function (f) { (formats[name] = formats[name] || []).push({ col: c, fmt: f }); },
           getValues: function () {
@@ -46,10 +51,10 @@ function installStubs(opts) {
   var ss = {
     getId: function () { return 'fake-sheet-id'; },
     getSheetByName: function (n) { return sheets[n] ? fakeSheet(n) : null; },
-    insertSheet: function (n) { sheets[n] = []; return fakeSheet(n); },
+    insertSheet: function (n) { sheets[n] = []; maxRows[n] = 1000; return fakeSheet(n); },
     getUrl: function () { return 'https://docs.google.com/spreadsheets/d/fake-sheet-id'; },
     setSpreadsheetTimeZone: function (z) { tz = z; },
-    deleteSheet: function (sh) { delete sheets[sh.getName()]; },
+    deleteSheet: function (sh) { delete sheets[sh.getName()]; delete maxRows[sh.getName()]; },
     getSheets: function () { return Object.keys(sheets).map(fakeSheet); }
   };
 
@@ -64,7 +69,7 @@ function installStubs(opts) {
     getAll: function (ks) { var o = {}; ks.forEach(function (k) { if (cache[k] !== undefined) o[k] = cache[k]; }); return o; }
   }; } };
   global.SpreadsheetApp = {
-    create: function () { created++; sheets.Sheet1 = []; return ss; },
+    create: function () { created++; sheets.Sheet1 = []; maxRows.Sheet1 = 1000; return ss; },
     openById: function () { return ss; }
   };
   global.LockService = { getScriptLock: function () { return {
@@ -80,7 +85,7 @@ function installStubs(opts) {
   global.HtmlService = { createHtmlOutputFromFile: function (f) {
     return { file: f, setTitle: function () { return this; }, addMetaTag: function () { return this; } };
   } };
-  return { formats: formats, lockCalls: lockCalls, props: props, cache: cache, sheets: sheets, logs: logs, getTz: function () { return tz; }, getCreated: function () { return created; } };
+  return { formats: formats, maxRows: mr, lockCalls: lockCalls, props: props, cache: cache, sheets: sheets, logs: logs, getTz: function () { return tz; }, getCreated: function () { return created; } };
 }
 function removeStubs() {
   ['PropertiesService', 'CacheService', 'SpreadsheetApp', 'UrlFetchApp', 'CalendarApp', 'Session', 'HtmlService', 'Logger', 'LockService']

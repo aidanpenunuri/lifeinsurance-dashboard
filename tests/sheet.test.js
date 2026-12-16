@@ -85,3 +85,19 @@ test('Contacts tab: id, phone, notes columns are plain text', () => {
     assert.deepStrictEqual(st.formats.Contacts, [{ col: 1, fmt: '@' }, { col: 4, fmt: '@' }, { col: 8, fmt: '@' }]);
   } finally { removeStubs(); }
 });
+
+test('upsertContactRecord: writing past the 1000-row grid grows the sheet; text format on row', () => {
+  const st = installStubs();
+  try {
+    Sheet.setupSheet();
+    const rows = st.sheets.Contacts;
+    while (rows.length < 1000) rows.push(['x' + rows.length, 'manual', 'n']);
+    assert.strictEqual(st.maxRows('Contacts'), 1000);
+    const r = Sheet.upsertContactRecord({ id: 'z-new', source: 'zeepo', name: 'Z', phone: '+1602', status: 'New' });
+    assert.strictEqual(r.row, 1001);
+    assert.ok(st.maxRows('Contacts') >= 1001);
+    assert.strictEqual(Sheet.readContactRecords().filter(c => c.id === 'z-new')[0].phone, '+1602');
+    const f = st.formats.Contacts.slice(-3);
+    assert.deepStrictEqual(f, [{ col: 1, fmt: '@' }, { col: 4, fmt: '@' }, { col: 8, fmt: '@' }]);
+  } finally { removeStubs(); }
+});

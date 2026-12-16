@@ -75,6 +75,9 @@ test('stops at 50 pages max', () => {
   const r = Zeepo.fetchContacts();
   assert.strictEqual(n, 50);
   assert.strictEqual(r.contacts.length, 5000);
+  assert.strictEqual(r.truncated, true);
+  assert.strictEqual(Zeepo.fetchContacts().truncated, true); // survives cache round-trip
+  assert.strictEqual(n, 50);
   removeStubs();
 });
 
@@ -159,4 +162,14 @@ test('cache write failure is logged, result still returned', () => {
     assert.strictEqual(logged.length, 1);
     assert.strictEqual(logged[0][0], 'Zeepo cache write failed');
   } finally { console.error = origErr; removeStubs(); }
+});
+
+test('truncated: meta.total larger than fetched; false for complete results (also from cache)', () => {
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(10, 0), meta: { total: 25 } }) });
+  assert.strictEqual(Zeepo.fetchContacts().truncated, true);
+  removeStubs();
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(10, 0), meta: { total: 10 } }) });
+  assert.strictEqual(Zeepo.fetchContacts().truncated, false);
+  assert.strictEqual(Zeepo.fetchContacts().truncated, false);
+  removeStubs();
 });

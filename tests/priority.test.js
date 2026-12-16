@@ -94,3 +94,28 @@ test('future dateAdded clamps hours to 0', () => {
   const out = buildPriorities([contact({ name: 'Fut', dateAdded: hoursAgo(-1) })], [], now);
   assert.match(out[0].text, /0h untouched/);
 });
+
+test('title match needs whole-word full name: "Dan" does not match "Lunch with Danielle"', () => {
+  const events = [{ title: 'Lunch with Danielle', start: new Date(2026, 11, 14, 12, 0), guests: [] }];
+  assert.deepStrictEqual(buildPriorities([contact({ name: 'Dan' })], events, now).filter(p => p.kind === 'appt'), []);
+  assert.deepStrictEqual(buildPriorities([contact({ name: 'Dan Ruiz' })], [{ title: 'Lunch with Dan Ruizo', start: new Date(2026, 11, 14, 12, 0), guests: [] }], now).filter(p => p.kind === 'appt'), []);
+});
+
+test('title match: "Dan Ruiz" matches "Call Dan Ruiz", case-insensitive', () => {
+  const events = [{ title: 'call DAN ruiz!', start: new Date(2026, 11, 14, 9, 0), guests: [] }];
+  assert.strictEqual(buildPriorities([contact({ name: 'Dan Ruiz' })], events, now)[0].text, 'Prep for Dan Ruiz (9:00)');
+});
+
+test('Blocked and Old contacts never match appointments', () => {
+  const events = [{ title: 'Call Dan Ruiz', start: new Date(2026, 11, 14, 9, 0), guests: ['d@x.com'] }];
+  ['Blocked', 'Old'].forEach(status => {
+    const cs = [contact({ name: 'Dan Ruiz', email: 'd@x.com', status })];
+    assert.deepStrictEqual(buildPriorities(cs, events, now), []);
+  });
+});
+
+test('guest email matches a one-word name, and beats an earlier title match', () => {
+  const events = [{ title: 'Meeting Ann Lee', start: new Date(2026, 11, 14, 9, 0), guests: ['dan@x.com'] }];
+  const cs = [contact({ id: 'a', name: 'Ann Lee' }), contact({ id: 'b', name: 'Dan', email: 'dan@x.com' })];
+  assert.strictEqual(buildPriorities(cs, events, now)[0].text, 'Prep for Dan (9:00)');
+});

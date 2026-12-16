@@ -14,10 +14,12 @@ function mergeContacts(zContacts, recs) {
     return Object.assign({}, z, { origin: 'zeepo', status: r ? CONTACTS_status_(r.status) : 'New',
       notes: r ? r.notes || '' : '', followUp: r ? r.followUp || null : null });
   });
+  var zIds = {};
+  (zContacts || []).forEach(function (z) { zIds[z.id] = true; });
   recs.forEach(function (r) {
-    if (r.source !== 'manual') return;
+    if (zIds[r.id]) return; // already merged above; sheet-only records (manual, or Zeepo outage/deletion) stand alone
     out.push({ id: r.id, name: r.name, phone: r.phone, email: r.email, address: '', dob: '', leadSource: '',
-      dateAdded: r.dateAdded || null, origin: 'manual', status: CONTACTS_status_(r.status),
+      dateAdded: r.dateAdded || null, origin: r.source || 'manual', status: CONTACTS_status_(r.status),
       notes: r.notes || '', followUp: r.followUp || null });
   });
   return out.sort(function (a, b) {

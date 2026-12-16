@@ -43,7 +43,11 @@ function MAIN_cj_(c) {
 function MAIN_contacts_() {
   var warnings = [];
   var z = [];
-  try { z = MAIN_dep_('Zeepo', 'fetchContacts')().contacts; }
+  try {
+    var fetched = MAIN_dep_('Zeepo', 'fetchContacts')();
+    z = fetched.contacts;
+    if (fetched.truncated) warnings.push('Showing first 5,000 Zeepo contacts');
+  }
   catch (e) { console.error('Zeepo contacts failed', e); warnings.push('Leads unavailable'); }
   var recs = MAIN_dep_('Sheet', 'readContactRecords')();
   return { contacts: MAIN_dep_('Contacts', 'mergeContacts')(z, recs), recs: recs, warnings: warnings };
@@ -112,11 +116,11 @@ function getContacts() {
 function saveContact(e) {
   e = e || {};
   var followUp = MAIN_parseDay_(e.followUp);
+  var c = MAIN_contacts_(); // slow Zeepo fetch happens before taking the lock
+  var contact = c.contacts.filter(function (x) { return x.id === e.id; })[0];
+  if (!contact) throw new Error('Unknown contact');
   return MAIN_locked_(function () {
-    var c = MAIN_contacts_();
-    var contact = c.contacts.filter(function (x) { return x.id === e.id; })[0];
-    if (!contact) throw new Error('Unknown contact');
-    var rec = c.recs.filter(function (r) { return r.id === e.id; })[0] || null;
+    var rec = MAIN_dep_('Sheet', 'readContactRecords')().filter(function (r) { return r.id === e.id; })[0] || null;
     var out = MAIN_dep_('Contacts', 'applyEdit')(rec, contact,
       { status: e.status, notes: e.notes, followUp: followUp });
     MAIN_dep_('Sheet', 'upsertContactRecord')(out);

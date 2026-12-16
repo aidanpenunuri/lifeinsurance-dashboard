@@ -13,14 +13,32 @@ function PRIORITY_time_(d) {
   return h + ':' + (m < 10 ? '0' : '') + m;
 }
 
-function PRIORITY_matches_(lead, ev) {
-  var name = String(lead.name || '').trim().toLowerCase();
-  if (name && String(ev.title || '').toLowerCase().indexOf(name) !== -1) return true;
+function PRIORITY_escape_(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function PRIORITY_active_(lead) { return lead.status !== 'Blocked' && lead.status !== 'Old'; }
+
+function PRIORITY_emailMatch_(lead, ev) {
   var email = String(lead.email || '').trim().toLowerCase();
-  if (!email) return false;
-  return (ev.guests || []).some(function (g) {
-    return String(g || '').trim().toLowerCase() === email;
-  });
+  return !!email && (ev.guests || []).some(function (g) { return String(g || '').trim().toLowerCase() === email; });
+}
+
+// Full name (2+ words) must appear as whole words in the title.
+function PRIORITY_nameMatch_(lead, ev) {
+  var name = String(lead.name || '').trim().replace(/\s+/g, ' ');
+  if (name.split(' ').length < 2) return false;
+  var re = new RegExp('(^|[^a-z0-9])' + PRIORITY_escape_(name.toLowerCase()).replace(/ /g, '\\s+') + '($|[^a-z0-9])');
+  return re.test(String(ev.title || '').toLowerCase());
+}
+
+// Guest-email match wins over a title match; Blocked/Old contacts never match.
+function PRIORITY_find_(contacts, ev) {
+  var tests = [PRIORITY_emailMatch_, PRIORITY_nameMatch_];
+  for (var t = 0; t < tests.length; t++) {
+    for (var i = 0; i < contacts.length; i++) {
+      if (PRIORITY_active_(contacts[i]) && tests[t](contacts[i], ev)) return i;
+    }
+  }
+  return -1;
 }
 
 function buildPriorities(contacts, events, now) {
@@ -31,14 +49,11 @@ function buildPriorities(contacts, events, now) {
   var apptContacts = {};
   events.forEach(function (ev) {
     if (!(ev.start instanceof Date) || PRIORITY_dayKey_(ev.start) !== today) return;
-    for (var i = 0; i < contacts.length; i++) {
-      if (PRIORITY_matches_(contacts[i], ev)) {
-        apptContacts[i] = true;
-        appts.push({ start: ev.start.getTime(),
-          text: 'Prep for ' + contacts[i].name + ' (' + PRIORITY_time_(ev.start) + ')' });
-        return;
-      }
-    }
+    var i = PRIORITY_find_(contacts, ev);
+    if (i < 0) return;
+    apptContacts[i] = true;
+    appts.push({ start: ev.start.getTime(),
+      text: 'Prep for ' + contacts[i].name + ' (' + PRIORITY_time_(ev.start) + ')' });
   });
   appts.sort(function (a, b) { return a.start - b.start; });
 

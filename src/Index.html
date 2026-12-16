@@ -382,7 +382,7 @@
   });
 
   // ---------- Contacts ----------
-  var C = { all: [], statuses: [], filter: 'All', q: '', limit: 100, open: null, loaded: false, loading: false, draft: null, savedId: null };
+  var C = { all: [], statuses: [], filter: 'All', q: '', limit: 100, open: null, loaded: false, loading: false, draft: null, savedId: null, dirty: false };
   var CHIPS = [['All', 'All'], ['New', 'New'], ['Appointment Scheduled', 'Appt'], ['Follow up', 'Follow up'], ['Sold', 'Sold'], ['Old', 'Old'], ['Blocked', 'Blocked']];
 
   function showTab(which) {
@@ -390,6 +390,7 @@
     $('viewToday').hidden = c; $('viewContacts').hidden = !c;
     $('tabToday').classList.toggle('on', !c); $('tabContacts').classList.toggle('on', c);
     if (c && !C.loaded && !C.loading) loadContacts();
+    if (!c && C.dirty) { C.dirty = false; load(); } // a save/add may have changed Today's priorities
   }
   $('tabToday').onclick = function () { showTab('today'); };
   $('tabContacts').onclick = function () { showTab('contacts'); };
@@ -441,7 +442,7 @@
     if (!ms.length) list.appendChild(el('div', 'empty', C.loaded ? 'No contacts found' : ''));
     ms.slice(0, C.limit).forEach(function (c) { list.appendChild(contactRow(c)); });
     $('cMore').hidden = ms.length <= C.limit;
-    $('cMore').textContent = 'Show more (' + (ms.length - C.limit > 100 ? 100 : ms.length - C.limit) + ' of ' + (ms.length - C.limit) + ' left)';
+    $('cMore').textContent = 'Show ' + Math.min(100, ms.length - C.limit) + ' more';
   }
   $('cMore').onclick = function () { C.limit += 100; renderContacts(); };
   $('cSearch').addEventListener('input', function () { C.q = $('cSearch').value; C.limit = 100; renderContacts(); });
@@ -498,7 +499,8 @@
       save.disabled = true; err.textContent = '';
       run().withSuccessHandler(function (r) {
         var i = C.all.indexOf(c); if (i >= 0 && r) C.all[i] = r;
-        C.draft = null; C.savedId = c.id; renderContacts();
+        if (C.draft && C.draft.id === c.id) C.draft = null;
+        C.savedId = c.id; C.dirty = true; renderContacts();
       }).withFailureHandler(function (e) { err.textContent = (e && e.message) || String(e); sync(); })
         .saveContact({ id: c.id, status: d.status, notes: d.notes, followUp: d.status === 'Follow up' ? d.followUp : '' });
     };
@@ -522,7 +524,10 @@
     var name = $('aName').value.trim(); if (!name) return;
     $('addSave').disabled = true;
     run().withSuccessHandler(function (r) {
-      if (r) { C.all.unshift(r); C.open = r.id; C.draft = null; }
+      if (r) {
+        C.all.unshift(r); C.open = r.id; C.draft = null; C.dirty = true;
+        C.filter = 'All'; C.q = ''; $('cSearch').value = ''; C.limit = 100;
+      }
       closeAdd(); renderContacts();
     }).withFailureHandler(function (e) { $('addErr').textContent = (e && e.message) || String(e); $('addSave').disabled = false; })
       .addContact({ name: name, phone: $('aPhone').value.trim(), email: $('aEmail').value.trim(), notes: $('aNotes').value });

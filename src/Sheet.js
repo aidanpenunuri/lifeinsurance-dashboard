@@ -36,7 +36,7 @@ function SHEET_ensure_() {
       var sh = ss.insertSheet(name);
       sh.getRange(1, 1, 1, SHEET_TABS[name].length).setValues([SHEET_TABS[name]]);
       if (name === 'Contacts') { // keep ids, phones and notes as text (Sheets would turn '+1602...' into a number)
-        [1, 4, 8].forEach(function (c) { sh.getRange(1, c, sh.getMaxRows ? sh.getMaxRows() : 1000, 1).setNumberFormat('@'); });
+        [1, 4, 8].forEach(function (c) { sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@'); });
       }
       if (name === 'Settings') {
         sh.appendRow(['apGoal', 0]);
@@ -132,7 +132,9 @@ function upsertContactRecord(rec) {
   var sh = SHEET_ensure_().getSheetByName('Contacts');
   var hit = SHEET_rows_('Contacts').filter(function (r) { return String(r.v[0]) === String(rec.id); })[0];
   var row = hit ? hit.row : Math.max(sh.getLastRow(), 1) + 1;
+  if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(100, row - sh.getMaxRows()));
   var updated = new Date();
+  [1, 4, 8].forEach(function (c) { sh.getRange(row, c).setNumberFormat('@'); }); // text: id, phone, notes
   sh.getRange(row, 1, 1, SHEET_TABS.Contacts.length).setValues([[
     rec.id, rec.source, rec.name || '', rec.phone || '', rec.email || '', rec.dateAdded || '',
     rec.status || 'New', rec.notes || '', rec.followUp || '', updated]]);

@@ -12,7 +12,7 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 
 ## 2. Get your Zeepo token (read-only)
 1. In Zeepo go to **Settings → Private Integrations** and click **Create new integration**.
-2. Name it "Dashboard". Give it **read-only** access only: view contacts and view tasks. Nothing else.
+2. Name it "Dashboard". Give it **read-only** access only: view contacts only. Nothing else.
 3. Copy the token. **Never share this token or paste it anywhere except step 3.**
 
 ## 3. Save it in Script Properties
@@ -27,8 +27,14 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 3. Open **Execution log** and check it shows `Script time zone:` with your own time zone. If it is wrong, fix it under **Project Settings → Time zone**, then run `setupSheet` again.
 4. The spreadsheet is called "Life Insurance Dashboard" in your Google Drive; its URL is also in the log (`Spreadsheet URL:`). You don't need to edit it by hand: set your monthly goals on the dashboard with **Edit goals** (they're saved to the sheet's **Settings** tab).
 
-### Updating an existing install (Contacts tab)
-After pasting the new/changed files (including the new `Contacts.js`), run `setupSheet` once more. It creates the **Contacts** tab in your spreadsheet.
+## Updating an existing install
+Use this when you already have the dashboard running and are pasting in a newer version.
+
+1. In your Apps Script project, for each of these existing files, open it, select all (Ctrl/Cmd+A), delete, and paste in the new contents from the `src` folder: `Main`, `Priority`, `Zeepo`, `Sheet`, `Goals`, and `Index` (the HTML file).
+2. Add one NEW script file: click **+** → **Script**, name it `Contacts`, and paste in `src/Contacts.js`.
+3. Always select all and delete before pasting, and never paste inside `myFunction` or any other existing function.
+4. Pick `setupSheet` from the function dropdown and **Run** it once (creates the **Contacts** tab if missing).
+5. Update the live link: **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**.
 
 ## 5. Publish it
 1. Click **Deploy → New deployment → Web app**.
