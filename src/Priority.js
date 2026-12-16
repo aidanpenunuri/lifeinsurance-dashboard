@@ -23,55 +23,49 @@ function PRIORITY_matches_(lead, ev) {
   });
 }
 
-function buildPriorities(leads, events, tasks, now) {
-  leads = leads || []; events = events || []; tasks = tasks || [];
+function buildPriorities(contacts, events, now) {
+  contacts = contacts || []; events = events || [];
   var today = PRIORITY_dayKey_(now);
 
   var appts = [];
-  var apptLeads = {};
+  var apptContacts = {};
   events.forEach(function (ev) {
     if (!(ev.start instanceof Date) || PRIORITY_dayKey_(ev.start) !== today) return;
-    for (var i = 0; i < leads.length; i++) {
-      if (PRIORITY_matches_(leads[i], ev)) {
-        apptLeads[i] = true;
+    for (var i = 0; i < contacts.length; i++) {
+      if (PRIORITY_matches_(contacts[i], ev)) {
+        apptContacts[i] = true;
         appts.push({ start: ev.start.getTime(),
-          text: 'Prep for ' + leads[i].name + ' (' + PRIORITY_time_(ev.start) + ')' });
+          text: 'Prep for ' + contacts[i].name + ' (' + PRIORITY_time_(ev.start) + ')' });
         return;
       }
     }
   });
   appts.sort(function (a, b) { return a.start - b.start; });
 
-  var overdue = [], dueToday = [];
-  tasks.forEach(function (t) {
-    if (!(t.dueDate instanceof Date)) return;
-    var k = PRIORITY_dayKey_(t.dueDate);
-    if (k < today) overdue.push(t);
-    else if (k === today) dueToday.push(t);
+  var overdue = [], dueToday = [], fresh = [];
+  contacts.forEach(function (c, i) {
+    if (apptContacts[i]) return;
+    if (c.status === 'Follow up') {
+      var f = c.followUp instanceof Date ? c.followUp : null;
+      var k = f ? PRIORITY_dayKey_(f) : today;
+      if (k < today) overdue.push({ at: f.getTime(), name: c.name });
+      else if (k === today) dueToday.push({ name: c.name });
+    } else if (c.status === 'New' && c.dateAdded instanceof Date) {
+      var ms = now.getTime() - c.dateAdded.getTime();
+      if (ms > PRIORITY_NEW_WINDOW_HOURS * 3600000) return;
+      fresh.push({ added: c.dateAdded.getTime(), hours: Math.max(0, Math.floor(ms / 3600000)), name: c.name });
+    }
   });
-  overdue.sort(function (a, b) { return a.dueDate - b.dueDate; });
-  dueToday.sort(function (a, b) { return a.dueDate - b.dueDate; });
-
-  var fresh = [];
-  leads.forEach(function (l, i) {
-    if (apptLeads[i] || l.lastContact || !(l.dateAdded instanceof Date)) return;
-    var ms = now.getTime() - l.dateAdded.getTime();
-    if (ms > PRIORITY_NEW_WINDOW_HOURS * 3600000) return;
-    fresh.push({ added: l.dateAdded.getTime(), hours: Math.max(0, Math.floor(ms / 3600000)), name: l.name });
-  });
+  overdue.sort(function (a, b) { return a.at - b.at; });
   fresh.sort(function (a, b) { return a.added - b.added; });
 
   var out = [];
   appts.forEach(function (a) { out.push({ kind: 'appt', text: a.text }); });
-  overdue.forEach(function (t) {
-    out.push({ kind: 'task', text: 'Overdue: ' + t.title + ' — ' + t.contactName });
-  });
+  overdue.forEach(function (o) { out.push({ kind: 'overdue', text: 'Overdue: follow up with ' + o.name }); });
   fresh.forEach(function (f) {
     out.push({ kind: 'new', text: 'Call back ' + f.name + ' — new lead, ' + f.hours + 'h untouched' });
   });
-  dueToday.forEach(function (t) {
-    out.push({ kind: 'task', text: t.title + ' — ' + t.contactName });
-  });
+  dueToday.forEach(function (d) { out.push({ kind: 'followup', text: 'Follow up with ' + d.name }); });
   return out.slice(0, PRIORITY_MAX);
 }
 
