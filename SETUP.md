@@ -4,7 +4,7 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 
 ## 1. Create the Apps Script project
 1. Go to https://script.google.com and click **New project**. Name it "Dashboard".
-2. For each file in the `src` folder of this project (`Main.js`, `Parser.js`, `Goals.js`, `Priority.js`, `Zeepo.js`, `Sheet.js`, `Calendar.js`):
+2. For each file in the `src` folder of this project (`Main.js`, `Parser.js`, `Goals.js`, `Priority.js`, `Zeepo.js`, `Sheet.js`, `Calendar.js`, `Contacts.js`):
    click **+** next to Files, choose **Script**, name it the same (without `.js`), and paste in the contents.
    The default `Code.gs` can be deleted.
 3. Click **+** → **HTML**, name it `Index`, and paste in `src/Index.html`.
@@ -27,6 +27,9 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 3. Open **Execution log** and check it shows `Script time zone:` with your own time zone. If it is wrong, fix it under **Project Settings → Time zone**, then run `setupSheet` again.
 4. The spreadsheet is called "Life Insurance Dashboard" in your Google Drive; its URL is also in the log (`Spreadsheet URL:`). You don't need to edit it by hand: set your monthly goals on the dashboard with **Edit goals** (they're saved to the sheet's **Settings** tab).
 
+### Updating an existing install (Contacts tab)
+After pasting the new/changed files (including the new `Contacts.js`), run `setupSheet` once more. It creates the **Contacts** tab in your spreadsheet.
+
 ## 5. Publish it
 1. Click **Deploy → New deployment → Web app**.
 2. Execute as: **Me**. Who has access: **Only myself**.
@@ -36,6 +39,9 @@ You need a Google account and your Zeepo login. You do not need to know how to c
 ## Using it
 - **+ Policy**: paste the Discord message, check the AP number it finds (fix it if wrong), Save.
 - **+ Recruit**: type a name, Save. The recruit is stamped with today's date; to backdate one, edit the date in the **Recruits** tab of the spreadsheet. Tick "licensed" later under "This month's recruits".
+
+- **Contacts tab**: all your Zeepo contacts plus any you add by hand. Tap a row to open it, set a status (New, Appointment Scheduled, Follow up, Sold, Old, Blocked), a follow-up date and notes, then Save. Statuses, notes and follow-up dates are saved in the spreadsheet's **Contacts** tab, not in Zeepo (Zeepo stays read-only).
+- **Priority** on Today now comes from your follow-ups (status Follow up, date today or earlier), plus brand-new leads from the last 48 hours.
 
 ## If something looks wrong
 - **"Leads unavailable"**: the Zeepo token or Location ID is missing or wrong. In Apps Script open **Executions** (left sidebar) and look at the latest error. Re-check the two Script Properties.

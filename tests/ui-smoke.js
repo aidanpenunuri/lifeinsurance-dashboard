@@ -12,16 +12,27 @@ const data = {
   warnings: ['Leads unavailable']
 };
 
+const STATUSES = ['New', 'Appointment Scheduled', 'Follow up', 'Sold', 'Old', 'Blocked'];
+const contacts = [];
+for (let i = 0; i < 150; i++) {
+  contacts.push({ id: 'z' + i, origin: 'zeepo', name: 'Contact ' + i, phone: '(480) 555-' + String(1000 + i), email: i === 1 ? 'c1@example.com' : '', address: i === 1 ? '12 Main St, Mesa AZ' : '', dob: '', leadSource: 'Facebook', dateAdded: '2026-12-03', addedLabel: 'Dec 3', status: i % 10 === 0 ? 'Sold' : i === 2 ? 'Follow up' : 'New', notes: '', followUp: i === 2 ? '2026-12-18' : '', followUpLabel: i === 2 ? 'Dec 18' : '' });
+}
+contacts[7].name = 'Jane Doe'; contacts[7].phone = '(602) 555-0142';
+const soldCount = contacts.filter(c => c.status === 'Sold').length;
+data.contactsData = { contacts, statuses: STATUSES, warnings: ['Leads unavailable'] };
+
 const stub = (d) => `
   window.__calls = [];
   window.google = { script: { get run() {
     var s = {}, ok, fail;
     var h = { withSuccessHandler: function (f) { ok = f; return h; }, withFailureHandler: function (f) { fail = f; return h; } };
     var data = ${JSON.stringify(d)};
-    ['getDashboardData','previewPolicy','savePolicy','saveRecruit','saveGoals','setRecruitLicensed'].forEach(function (n) {
+    ['getContacts','saveContact','addContact','getDashboardData','previewPolicy','savePolicy','saveRecruit','saveGoals','setRecruitLicensed'].forEach(function (n) {
       h[n] = function () {
         var args = [].slice.call(arguments); window.__calls.push([n].concat(args));
-        var res = n === 'getDashboardData' ? data : n === 'previewPolicy' ? { ap: 1800, client: 'Jane Doe' } : null;
+        var res = n === 'getDashboardData' ? data : n === 'getContacts' ? data.contactsData :
+          n === 'saveContact' ? Object.assign({}, data.contactsData.contacts.filter(function (c) { return c.id === args[0].id; })[0], args[0], { followUpLabel: args[0].followUp ? 'Dec 20' : '' }) :
+          n === 'addContact' ? Object.assign({ id: 'm-1', origin: 'manual', address: '', dob: '', leadSource: '', dateAdded: '2026-12-16', addedLabel: 'Dec 16', status: 'New', followUp: '', followUpLabel: '' }, args[0]) : n === 'previewPolicy' ? { ap: 1800, client: 'Jane Doe' } : null;
         setTimeout(function () { ok && ok(res); }, 0);
       };
     });
@@ -82,6 +93,59 @@ const stub = (d) => `
         await page.waitForFunction(() => !document.getElementById('goalsForm').classList.contains('open'));
         const g = await page.evaluate(() => window.__calls.filter(c => c[0] === 'saveGoals')[0]);
         assert.deepStrictEqual(g[1], { apGoal: 40000, recruitGoal: 6 });
+
+        // contacts tab
+        assert.ok(await page.isVisible('#viewToday'));
+        await page.click('#tabContacts');
+        assert.ok(!(await page.isVisible('#viewToday')));
+        await page.waitForSelector('#cList .crow');
+        assert.strictEqual(await page.locator('#cList .crow').count(), 100);
+        assert.ok(await page.isVisible('#cMore'));
+        await page.click('#cMore');
+        assert.strictEqual(await page.locator('#cList .crow').count(), 150);
+        assert.ok(!(await page.isVisible('#cMore')));
+        assert.ok((await page.textContent('#cChips')).includes('Sold ' + soldCount));
+        await page.fill('#cSearch', '602555');
+        assert.strictEqual(await page.locator('#cList .crow').count(), 1);
+        assert.ok((await page.textContent('#cList .crow')).includes('(602) 555-0142'));
+        await page.fill('#cSearch', 'jane');
+        assert.strictEqual(await page.locator('#cList .crow').count(), 1);
+        await page.fill('#cSearch', '');
+        await page.click('#cChips .chip:has-text("Sold")');
+        assert.strictEqual(await page.locator('#cList .crow').count(), soldCount);
+        await page.click('#cChips .chip:has-text("All")');
+        await page.screenshot({ path: path.join(shots, 'mobile-contacts.png') });
+
+        // expand a row, set Follow up + date, save
+        await page.click('#cList .crow[data-id="z1"] .line');
+        assert.strictEqual(await page.locator('.cdet').count(), 1);
+        assert.ok(await page.isDisabled('.cdet .primary'));
+        assert.ok(!(await page.isVisible('.cdet input[type=date]')));
+        assert.strictEqual(await page.getAttribute('.cdet a[href^="tel:"]', 'href'), 'tel:(480) 555-1001');
+        await page.fill('.cdet textarea', 'called, no answer');
+        await page.click('.cdet .sts button:has-text("Follow up")');
+        assert.ok(await page.isVisible('.cdet input[type=date]'));
+        await page.fill('.cdet input[type=date]', '2026-12-20');
+        assert.ok(await page.isEnabled('.cdet .primary'));
+        await page.screenshot({ path: path.join(shots, 'mobile-contact-open.png') });
+        await page.click('.cdet .primary');
+        await page.waitForSelector('.cdet .saved');
+        const sc = await page.evaluate(() => window.__calls.filter(c => c[0] === 'saveContact')[0]);
+        assert.deepStrictEqual(sc[1], { id: 'z1', status: 'Follow up', followUp: '2026-12-20', notes: 'called, no answer' });
+        assert.ok((await page.textContent('#cList .crow[data-id="z1"] .pill')).includes('Follow up · Dec 20'));
+
+        // add contact
+        await page.click('#btnAddContact');
+        assert.ok(await page.isDisabled('#addSave'));
+        await page.fill('#aName', 'New Person');
+        await page.fill('#aPhone', '555-1212');
+        await page.click('#addSave');
+        await page.waitForFunction(() => !document.getElementById('addForm').classList.contains('open'));
+        const ac = await page.evaluate(() => window.__calls.filter(c => c[0] === 'addContact')[0]);
+        assert.strictEqual(ac[1].name, 'New Person');
+        assert.ok((await page.textContent('#cList .crow')).includes('New Person'));
+        await page.click('#tabToday');
+        assert.ok(await page.isVisible('#viewToday'));
       }
       await page.screenshot({ path: path.join(shots, name + '.png'), fullPage: true });
       await ctx.close();
