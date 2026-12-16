@@ -54,3 +54,16 @@ Use this when you already have the dashboard running and are pasting in a newer 
 - **"Calendar unavailable"**: re-run any function once and approve Calendar access.
 - **Page errors on a phone or in a browser signed into several Google accounts**: open the link in a browser or profile where the dashboard's Google account is the default account (or a private window signed into only that account).
 - After changing code, use **Deploy → Manage deployments → Edit → New version** so the link updates.
+
+## iPhone widget feed (optional)
+
+The Home Screen widget can't log into Google, so it reads a tiny **separate** Apps Script project that returns only this month's goal numbers (no names, no contacts).
+
+1. Go to script.google.com → **New project** → name it "Widget feed".
+2. Paste `widget-feed/Feed.js` into `Code.gs` (select all → delete first).
+3. Project Settings → tick "Show appsscript.json" → set `"timeZone": "America/Denver"` (same as the dashboard).
+4. Project Settings → Script Properties → add `SHEET_ID` (copy the value from the dashboard project).
+5. Deploy → New deployment → Web app → Execute as **Me**, Who has access **Anyone** → Deploy → authorize.
+6. Copy the `/exec` URL and give it to Claude to plug into the widget.
+
+Don't change the main dashboard's access to "Anyone": that would expose your contacts.
