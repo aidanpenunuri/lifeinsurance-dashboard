@@ -7,7 +7,7 @@ var ZEEPO_CACHE_PREFIX = 'zeepo_v2_';
 var ZEEPO_CACHE_SECONDS = 300;
 var ZEEPO_PAGE_LIMIT = 100;
 var ZEEPO_MAX_PAGES = 50;
-var ZEEPO_CHUNK_CHARS = 90000;
+var ZEEPO_CHUNK_CHARS = 25000; // CacheService limit is 100KB in bytes; worst case 4 bytes/char
 
 function ZEEPO_date_(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -96,14 +96,14 @@ function fetchContacts() {
     batch.forEach(function (raw) { contacts.push(mapContact(raw)); });
     var meta = body.meta || {}; // verify against live API: meta.startAfterId / meta.startAfter
     if (batch.length < ZEEPO_PAGE_LIMIT || !meta.startAfterId) break;
-    path = base + '&startAfterId=' + encodeURIComponent(meta.startAfterId) +
-      '&startAfter=' + encodeURIComponent(meta.startAfter);
+    path = base + '&startAfterId=' + encodeURIComponent(meta.startAfterId);
+    if (meta.startAfter !== undefined && meta.startAfter !== null) path += '&startAfter=' + encodeURIComponent(meta.startAfter);
   }
   contacts.sort(function (a, b) {
     return (b.dateAdded ? b.dateAdded.getTime() : 0) - (a.dateAdded ? a.dateAdded.getTime() : 0);
   });
 
-  try { ZEEPO_cacheWrite_(cache, prefix, contacts); } catch (e) { /* cache failure is non-fatal */ }
+  try { ZEEPO_cacheWrite_(cache, prefix, contacts); } catch (e) { console.error('Zeepo cache write failed', e); }
   return { contacts: contacts };
 }
 

@@ -102,7 +102,7 @@ test('large result is chunked across cache keys and revived', () => {
   assert.ok(count >= 2);
   for (let i = 0; i < count; i++) {
     assert.ok(st.cache['zeepo_v2_L9_' + i]);
-    assert.ok(st.cache['zeepo_v2_L9_' + i].length <= 90000);
+    assert.ok(st.cache['zeepo_v2_L9_' + i].length <= 25000);
   }
   const calls = n;
   const r2 = Zeepo.fetchContacts();
@@ -120,4 +120,43 @@ test('missing chunk in cache falls back to refetch', () => {
   Zeepo.fetchContacts();
   assert.strictEqual(n, 2);
   removeStubs();
+});
+
+test('non-ASCII names round-trip through chunked cache; no startAfter=undefined', () => {
+  const urls = [];
+  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: (url) => {
+    urls.push(url);
+    if (urls.length === 1) {
+      const page = mk(100, 0);
+      page.forEach(c => { c.firstName = 'José Muñoz ' + c.id; c.address1 = '\u00e9'.repeat(300); });
+      return ok({ contacts: page, meta: { startAfterId: 'x' } });
+    }
+    return ok({ contacts: [] });
+  } });
+  const origErr = console.error; const logged = [];
+  console.error = (...a) => logged.push(a);
+  try {
+    const r = Zeepo.fetchContacts();
+    assert.ok(urls[1].indexOf('startAfter=') === -1 || urls[1].indexOf('startAfterId=x') !== -1);
+    assert.ok(!/undefined/.test(urls[1]));
+    assert.ok(Number(st.cache['zeepo_v2_L_n']) >= 2);
+    const r2 = Zeepo.fetchContacts();
+    assert.strictEqual(urls.length, 2);
+    assert.strictEqual(r2.contacts.length, 100);
+    assert.ok(r2.contacts.some(c => c.name.indexOf('José Muñoz') === 0));
+    assert.strictEqual(logged.length, 0);
+  } finally { console.error = origErr; removeStubs(); }
+});
+
+test('cache write failure is logged, result still returned', () => {
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(2, 0) }) });
+  global.CacheService = { getScriptCache: () => ({ get: () => null, getAll: () => ({}),
+    putAll: () => { throw new Error('too big'); } }) };
+  const origErr = console.error; const logged = [];
+  console.error = (...a) => logged.push(a);
+  try {
+    assert.strictEqual(Zeepo.fetchContacts().contacts.length, 2);
+    assert.strictEqual(logged.length, 1);
+    assert.strictEqual(logged[0][0], 'Zeepo cache write failed');
+  } finally { console.error = origErr; removeStubs(); }
 });
