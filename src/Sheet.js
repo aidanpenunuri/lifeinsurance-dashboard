@@ -35,6 +35,9 @@ function SHEET_ensure_() {
     if (!ss.getSheetByName(name)) {
       var sh = ss.insertSheet(name);
       sh.getRange(1, 1, 1, SHEET_TABS[name].length).setValues([SHEET_TABS[name]]);
+      if (name === 'Contacts') { // keep ids, phones and notes as text (Sheets would turn '+1602...' into a number)
+        [1, 4, 8].forEach(function (c) { sh.getRange(1, c, sh.getMaxRows ? sh.getMaxRows() : 1000, 1).setNumberFormat('@'); });
+      }
       if (name === 'Settings') {
         sh.appendRow(['apGoal', 0]);
         sh.appendRow(['recruitGoal', 0]);

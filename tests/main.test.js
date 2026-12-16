@@ -12,8 +12,8 @@ function ev(title, h, m, allDay) {
 
 test('getDashboardData: Zeepo failure -> warning, still progress + events, plain JSON', () => {
   installStubs({ calendarEvents: [ev('Standup', 10, 0), ev('Holiday', 0, 0, true)] });
-  const orig = Zeepo.fetchLeads;
-  Zeepo.fetchLeads = () => { throw new Error('boom'); };
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => { throw new Error('boom'); };
   const origErr = console.error; const logged = [];
   console.error = (...a) => logged.push(a);
   try {
@@ -22,7 +22,7 @@ test('getDashboardData: Zeepo failure -> warning, still progress + events, plain
     const d = Main.getDashboardData();
     assert.ok(d.warnings.includes('Leads unavailable'));
     assert.strictEqual(logged.length, 1);
-    assert.strictEqual(logged[0][0], 'Zeepo/priorities failed');
+    assert.strictEqual(logged[0][0], 'Zeepo contacts failed');
     assert.strictEqual(d.progress.apWritten, 1800);
     assert.strictEqual(d.progress.committed, 1);
     assert.deepStrictEqual(d.events, [{ time: '10:00', title: 'Standup' }]);
@@ -32,21 +32,20 @@ test('getDashboardData: Zeepo failure -> warning, still progress + events, plain
     assert.strictEqual(d.recruits[0].licensed, false);
     assert.strictEqual(typeof d.recruits[0].row, 'number');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(d)), d);
-  } finally { console.error = origErr; Zeepo.fetchLeads = orig; removeStubs(); }
+  } finally { console.error = origErr; Zeepo.fetchContacts = orig; removeStubs(); }
 });
 
-test('getDashboardData: priorities from leads, plain JSON', () => {
+test('getDashboardData: priorities from contacts, plain JSON', () => {
   installStubs({ calendarEvents: [] });
-  const orig = Zeepo.fetchLeads;
-  Zeepo.fetchLeads = () => ({
-    leads: [{ id: '1', name: 'New Guy', email: '', phone: '', dateAdded: new Date(Date.now() - 5 * 3600000), lastContact: null }],
-    tasks: [] });
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({
+    contacts: [{ id: '1', name: 'New Guy', email: '', phone: '', dateAdded: new Date(Date.now() - 5 * 3600000) }] });
   try {
     const d = Main.getDashboardData();
     assert.strictEqual(d.warnings.length, 0);
     assert.strictEqual(d.priorities.length, 1);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(d)), d);
-  } finally { Zeepo.fetchLeads = orig; removeStubs(); }
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
 });
 
 test('savePolicy rejects non-positive / non-finite ap', () => {
@@ -85,19 +84,6 @@ test('previewPolicy delegates to parser; doGet serves Index', () => {
   } finally { removeStubs(); }
 });
 
-test('getDashboardData: tasksFailed -> "Tasks unavailable" warning, leads still used', () => {
-  installStubs({ calendarEvents: [] });
-  const orig = Zeepo.fetchLeads;
-  Zeepo.fetchLeads = () => ({
-    leads: [{ id: '1', name: 'New Guy', email: '', phone: '', dateAdded: new Date(Date.now() - 5 * 3600000), lastContact: null }],
-    tasks: [], tasksFailed: true });
-  try {
-    const d = Main.getDashboardData();
-    assert.deepStrictEqual(d.warnings, ['Tasks unavailable']);
-    assert.strictEqual(d.priorities.length, 1);
-  } finally { Zeepo.fetchLeads = orig; removeStubs(); }
-});
-
 test('saveGoals: saves numbers, shows up in progress; rejects bad input', () => {
   installStubs({ calendarEvents: [] });
   const origErr = console.error; console.error = () => {};
@@ -112,4 +98,98 @@ test('saveGoals: saves numbers, shows up in progress; rejects bad input', () => 
     assert.throws(() => Main.saveGoals({ apGoal: 30000, recruitGoal: NaN }));
     assert.throws(() => Main.saveGoals(null));
   } finally { console.error = origErr; removeStubs(); }
+});
+
+function zc(over) {
+  return Object.assign({ id: 'z1', name: 'Zed', phone: '602', email: 'z@x', address: '', dob: '', leadSource: 'FB',
+    dateAdded: new Date(2026, 11, 3) }, over || {});
+}
+
+test('getContacts: Zeepo down + manual contact -> 1 contact, Leads unavailable, plain JSON', () => {
+  installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => { throw new Error('boom'); };
+  const origErr = console.error; console.error = () => {};
+  try {
+    Main.addContact({ name: 'Ann', phone: '602' });
+    const r = Main.getContacts();
+    assert.strictEqual(r.contacts.length, 1);
+    assert.deepStrictEqual(r.warnings, ['Leads unavailable']);
+    assert.deepStrictEqual(r.statuses, ['New', 'Appointment Scheduled', 'Follow up', 'Sold', 'Old', 'Blocked']);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), r);
+  } finally { console.error = origErr; Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('saveContact: persists status, follow-up label, Sold clears follow-up', () => {
+  installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [zc()] });
+  try {
+    const first = Main.getContacts().contacts[0];
+    assert.strictEqual(first.status, 'New');
+    assert.strictEqual(first.addedLabel, 'Dec 3');
+    assert.strictEqual(first.dateAdded, '2026-12-03');
+    assert.strictEqual(first.followUp, '');
+    assert.strictEqual(first.leadSource, 'FB');
+    const cj = Main.saveContact({ id: 'z1', status: 'Follow up', notes: 'call', followUp: '2026-12-18' });
+    assert.strictEqual(cj.followUp, '2026-12-18');
+    assert.strictEqual(cj.followUpLabel, 'Dec 18');
+    const again = Main.getContacts().contacts[0];
+    assert.strictEqual(again.status, 'Follow up');
+    assert.strictEqual(again.notes, 'call');
+    assert.strictEqual(again.followUpLabel, 'Dec 18');
+    const sold = Main.saveContact({ id: 'z1', status: 'Sold', notes: 'call', followUp: '2026-12-18' });
+    assert.strictEqual(sold.followUp, '');
+    assert.strictEqual(sold.followUpLabel, '');
+    assert.strictEqual(Main.getContacts().contacts[0].status, 'Sold');
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('saveContact: unknown id, bad status, bad dates throw', () => {
+  installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [zc()] });
+  try {
+    assert.throws(() => Main.saveContact({ id: 'nope', status: 'New' }), /Unknown contact/);
+    assert.throws(() => Main.saveContact({ id: 'z1', status: 'Bogus' }));
+    assert.throws(() => Main.saveContact({ id: 'z1', status: 'Follow up', followUp: '12/18' }));
+    assert.throws(() => Main.saveContact({ id: 'z1', status: 'Follow up', followUp: '2026-02-31' }));
+    assert.strictEqual(Main.saveContact({ id: 'z1', status: 'Follow up', followUp: '' }).followUp, '');
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('addContact: blank name throws; valid adds New manual contact', () => {
+  installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [] });
+  try {
+    assert.throws(() => Main.addContact({ name: ' ' }));
+    const cj = Main.addContact({ name: ' Ann ', phone: '602' });
+    assert.strictEqual(cj.name, 'Ann');
+    assert.strictEqual(cj.status, 'New');
+    assert.strictEqual(cj.origin, 'manual');
+    assert.strictEqual(Main.getContacts().contacts[0].id, cj.id);
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('getDashboardData: Follow up contact due today appears in priorities', () => {
+  installStubs({ calendarEvents: [] });
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [zc({ dateAdded: new Date(2020, 0, 1) })] });
+  try {
+    Main.saveContact({ id: 'z1', status: 'Follow up', followUp: '' });
+    const d = Main.getDashboardData();
+    assert.strictEqual(d.priorities.length, 1);
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
+});
+
+test('saveContact/addContact take the script lock and release it', () => {
+  const st = installStubs();
+  const orig = Zeepo.fetchContacts;
+  Zeepo.fetchContacts = () => ({ contacts: [zc()] });
+  try {
+    Main.saveContact({ id: 'z1', status: 'New' });
+    Main.addContact({ name: 'Ann' });
+    assert.deepStrictEqual(st.lockCalls, ['wait:10000', 'release', 'wait:10000', 'release']);
+  } finally { Zeepo.fetchContacts = orig; removeStubs(); }
 });

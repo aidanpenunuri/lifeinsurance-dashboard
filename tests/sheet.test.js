@@ -77,3 +77,11 @@ test('appendManualContact: m-id, manual source, New status, returns rec with row
     assert.strictEqual(Sheet.readContactRecords()[0].name, 'Ann');
   } finally { removeStubs(); }
 });
+
+test('Contacts tab: id, phone, notes columns are plain text', () => {
+  const st = installStubs();
+  try {
+    Sheet.setupSheet();
+    assert.deepStrictEqual(st.formats.Contacts, [{ col: 1, fmt: '@' }, { col: 4, fmt: '@' }, { col: 8, fmt: '@' }]);
+  } finally { removeStubs(); }
+});

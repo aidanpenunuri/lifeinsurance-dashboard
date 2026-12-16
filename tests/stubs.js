@@ -7,6 +7,8 @@ function installStubs(opts) {
   var created = 0;
   var logs = [];
   var tz = null;
+  var formats = {};
+  var lockCalls = [];
 
   function fakeSheet(name) {
     return {
@@ -16,6 +18,7 @@ function installStubs(opts) {
       getRange: function (r, c, nr, nc) {
         nr = nr || 1; nc = nc || 1;
         return {
+          setNumberFormat: function (f) { (formats[name] = formats[name] || []).push({ col: c, fmt: f }); },
           getValues: function () {
             var out = [];
             for (var i = 0; i < nr; i++) {
@@ -64,6 +67,10 @@ function installStubs(opts) {
     create: function () { created++; sheets.Sheet1 = []; return ss; },
     openById: function () { return ss; }
   };
+  global.LockService = { getScriptLock: function () { return {
+    waitLock: function (ms) { lockCalls.push('wait:' + ms); },
+    releaseLock: function () { lockCalls.push('release'); }
+  }; } };
   global.UrlFetchApp = { fetch: opts.fetch || function () { throw new Error('no network in tests'); } };
   global.CalendarApp = { getDefaultCalendar: function () { return {
     getEventsForDay: function () { return opts.calendarEvents || []; }
@@ -73,10 +80,10 @@ function installStubs(opts) {
   global.HtmlService = { createHtmlOutputFromFile: function (f) {
     return { file: f, setTitle: function () { return this; }, addMetaTag: function () { return this; } };
   } };
-  return { props: props, cache: cache, sheets: sheets, logs: logs, getTz: function () { return tz; }, getCreated: function () { return created; } };
+  return { formats: formats, lockCalls: lockCalls, props: props, cache: cache, sheets: sheets, logs: logs, getTz: function () { return tz; }, getCreated: function () { return created; } };
 }
 function removeStubs() {
-  ['PropertiesService', 'CacheService', 'SpreadsheetApp', 'UrlFetchApp', 'CalendarApp', 'Session', 'HtmlService', 'Logger']
+  ['PropertiesService', 'CacheService', 'SpreadsheetApp', 'UrlFetchApp', 'CalendarApp', 'Session', 'HtmlService', 'Logger', 'LockService']
     .forEach(function (k) { delete global[k]; });
 }
 module.exports = { installStubs, removeStubs };
