@@ -3,7 +3,8 @@
 var SHEET_TABS = {
   Policies: ['date', 'client', 'ap', 'raw'],
   Recruits: ['name', 'committedDate', 'licensed'],
-  Settings: ['key', 'value']
+  Settings: ['key', 'value'],
+  Contacts: ['id', 'source', 'name', 'phone', 'email', 'dateAdded', 'status', 'notes', 'followUp', 'updated']
 };
 
 function SHEET_open_() {
@@ -34,6 +35,9 @@ function SHEET_ensure_() {
     if (!ss.getSheetByName(name)) {
       var sh = ss.insertSheet(name);
       sh.getRange(1, 1, 1, SHEET_TABS[name].length).setValues([SHEET_TABS[name]]);
+      if (name === 'Contacts') { // keep ids, phones and notes as text (Sheets would turn '+1602...' into a number)
+        [1, 4, 8].forEach(function (c) { sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@'); });
+      }
       if (name === 'Settings') {
         sh.appendRow(['apGoal', 0]);
         sh.appendRow(['recruitGoal', 0]);
@@ -74,15 +78,28 @@ function readRecruits() {
   });
 }
 
+// "AP Goal ", "apgoal" -> "apGoal"; other keys are just trimmed.
+function SHEET_settingKey_(v) {
+  var raw = String(v).trim();
+  var norm = raw.toLowerCase().replace(/\s+/g, '');
+  return norm === 'apgoal' ? 'apGoal' : norm === 'recruitgoal' ? 'recruitGoal' : raw;
+}
+
 function readSettings() {
   var s = {};
-  SHEET_rows_('Settings').forEach(function (r) {
-    var raw = String(r.v[0]).trim();
-    var norm = raw.toLowerCase().replace(/\s+/g, '');
-    var key = norm === 'apgoal' ? 'apGoal' : norm === 'recruitgoal' ? 'recruitGoal' : raw;
-    s[key] = r.v[1];
-  });
+  SHEET_rows_('Settings').forEach(function (r) { s[SHEET_settingKey_(r.v[0])] = r.v[1]; });
   return s;
+}
+
+// Updates each key's existing row (matched like readSettings), or appends one.
+function writeSettings(values) {
+  var sh = SHEET_ensure_().getSheetByName('Settings');
+  var rows = SHEET_rows_('Settings');
+  Object.keys(values).forEach(function (key) {
+    var hit = rows.filter(function (r) { return SHEET_settingKey_(r.v[0]) === key; })[0];
+    if (hit) sh.getRange(hit.row, 2).setValue(values[key]);
+    else sh.appendRow([key, values[key]]);
+  });
 }
 
 function appendPolicy(p) {
@@ -99,5 +116,37 @@ function setRecruitLicensedRow(row, licensed) {
   sh.getRange(row, 3).setValue(!!licensed);
 }
 
+function SHEET_recFromRow_(r) {
+  var v = r.v;
+  return { row: r.row, id: String(v[0]), source: String(v[1]), name: String(v[2]), phone: String(v[3]),
+    email: String(v[4]), dateAdded: SHEET_toDate_(v[5]), status: String(v[6]), notes: String(v[7]),
+    followUp: SHEET_toDate_(v[8]), updated: SHEET_toDate_(v[9]) };
+}
+
+function readContactRecords() {
+  return SHEET_rows_('Contacts').map(SHEET_recFromRow_).filter(function (r) { return r.id !== ''; });
+}
+
+// Writes all 10 columns by id (row found by a fresh read); appends if new.
+function upsertContactRecord(rec) {
+  var sh = SHEET_ensure_().getSheetByName('Contacts');
+  var hit = SHEET_rows_('Contacts').filter(function (r) { return String(r.v[0]) === String(rec.id); })[0];
+  var row = hit ? hit.row : Math.max(sh.getLastRow(), 1) + 1;
+  if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), Math.max(100, row - sh.getMaxRows()));
+  var updated = new Date();
+  [1, 4, 8].forEach(function (c) { sh.getRange(row, c).setNumberFormat('@'); }); // text: id, phone, notes
+  sh.getRange(row, 1, 1, SHEET_TABS.Contacts.length).setValues([[
+    rec.id, rec.source, rec.name || '', rec.phone || '', rec.email || '', rec.dateAdded || '',
+    rec.status || 'New', rec.notes || '', rec.followUp || '', updated]]);
+  return Object.assign({}, rec, { row: row, updated: updated });
+}
+
+function appendManualContact(c) {
+  c = c || {};
+  return upsertContactRecord({ id: 'm-' + Date.now(), source: 'manual', name: c.name || '', phone: c.phone || '',
+    email: c.email || '', dateAdded: new Date(), status: 'New', notes: c.notes || '', followUp: null });
+}
+
 if (typeof module !== 'undefined') module.exports = { setupSheet, readPolicies, readRecruits,
-  readSettings, appendPolicy, appendRecruit, setRecruitLicensedRow };
+  readSettings, writeSettings, appendPolicy, appendRecruit, setRecruitLicensedRow,
+  readContactRecords, upsertContactRecord, appendManualContact };

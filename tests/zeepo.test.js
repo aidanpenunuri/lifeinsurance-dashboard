@@ -3,93 +3,173 @@ const assert = require('node:assert');
 const { installStubs, removeStubs } = require('./stubs.js');
 const Zeepo = require('../src/Zeepo.js');
 
-test('mapContact builds a Lead with Dates', () => {
-  const lead = Zeepo.mapContact({
+test('mapContact maps full contact', () => {
+  const c = Zeepo.mapContact({
     id: 'c1', firstName: 'Ann', lastName: 'Lee', email: 'a@x.com', phone: '555',
-    dateAdded: '2026-12-13T10:00:00.000Z', lastActivity: 1765630800000
+    address1: '12 Main St', city: 'Mesa', state: 'AZ', postalCode: '85201',
+    dateOfBirth: '1980-05-17T00:00:00.000Z', source: 'Facebook',
+    dateAdded: '2026-12-13T10:00:00.000Z'
   });
-  assert.strictEqual(lead.id, 'c1');
-  assert.strictEqual(lead.name, 'Ann Lee');
-  assert.strictEqual(lead.email, 'a@x.com');
-  assert.ok(lead.dateAdded instanceof Date);
-  assert.ok(lead.lastContact instanceof Date);
-  assert.strictEqual(lead.lastContact.getTime(), 1765630800000);
+  assert.strictEqual(c.id, 'c1');
+  assert.strictEqual(c.name, 'Ann Lee');
+  assert.strictEqual(c.address, '12 Main St, Mesa, AZ 85201');
+  assert.strictEqual(c.dob, '1980-05-17');
+  assert.strictEqual(c.leadSource, 'Facebook');
+  assert.ok(c.dateAdded instanceof Date);
+  assert.strictEqual(c.lastContact, undefined);
 });
 
-test('mapContact prefers contactName; missing lastActivity -> null', () => {
-  const lead = Zeepo.mapContact({ id: 'c2', contactName: 'Bo Ray', firstName: 'x',
-    dateAdded: '2026-12-13T10:00:00.000Z' });
-  assert.strictEqual(lead.name, 'Bo Ray');
-  assert.strictEqual(lead.lastContact, null);
+test('mapContact handles blanks, plain dob, contactName', () => {
+  const c = Zeepo.mapContact({ id: 'c2', contactName: 'Bo Ray', firstName: 'x',
+    city: 'Mesa', state: 'AZ', dateOfBirth: '1975-01-02' });
+  assert.strictEqual(c.name, 'Bo Ray');
+  assert.strictEqual(c.address, 'Mesa, AZ');
+  assert.strictEqual(c.dob, '1975-01-02');
+  assert.strictEqual(c.leadSource, '');
+  assert.strictEqual(c.dateAdded, null);
+  const d = Zeepo.mapContact({ id: 'c3' });
+  assert.strictEqual(d.address, '');
+  assert.strictEqual(d.dob, '');
 });
 
-test('mapContact accepts ISO lastActivity', () => {
-  const lead = Zeepo.mapContact({ id: 'c3', firstName: 'Cy', dateAdded: '2026-12-13T10:00:00Z',
-    lastActivity: '2026-12-13T12:00:00Z' });
-  assert.strictEqual(lead.name, 'Cy');
-  assert.strictEqual(lead.lastContact.toISOString(), '2026-12-13T12:00:00.000Z');
-});
-
-test('mapTask builds a Task with Date', () => {
-  const t = Zeepo.mapTask({ title: 'Call', dueDate: '2026-12-14T15:00:00Z', completed: false }, 'Ann Lee');
-  assert.strictEqual(t.title, 'Call');
-  assert.strictEqual(t.contactName, 'Ann Lee');
-  assert.ok(t.dueDate instanceof Date);
-});
-
-test('fetchLeads throws clearly when token missing', () => {
+test('fetchContacts throws clearly when token missing', () => {
   installStubs({ props: {} });
-  assert.throws(() => Zeepo.fetchLeads(), /ZEEPO_TOKEN/);
+  assert.throws(() => Zeepo.fetchContacts(), /ZEEPO_TOKEN/);
   removeStubs();
   installStubs({ props: { ZEEPO_TOKEN: 't' } });
-  assert.throws(() => Zeepo.fetchLeads(), /ZEEPO_LOCATION_ID/);
+  assert.throws(() => Zeepo.fetchContacts(), /ZEEPO_LOCATION_ID/);
   removeStubs();
 });
 
-test('fetchLeads maps, skips completed tasks, uses cache', () => {
+function mk(n, from, day) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push({ id: 'c' + (from + i), firstName: 'N' + (from + i),
+    dateAdded: new Date(Date.UTC(2026, 0, day || 1, 0, 0, from + i)).toISOString() });
+  return a;
+}
+const ok = (body) => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(body) });
+
+test('pages through all contacts, GET only, no tasks, newest first', () => {
   const calls = [];
-  const recent = new Date(Date.now() - 3600000).toISOString();
   installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: (url, o) => {
     calls.push({ url, o });
-    const body = url.indexOf('/tasks') !== -1
-      ? { tasks: [{ title: 'A', dueDate: '2026-12-14T15:00:00Z', completed: false },
-                  { title: 'B', dueDate: '2026-12-14T15:00:00Z', completed: true }] }
-      : { contacts: [{ id: 'c1', firstName: 'Ann', lastName: 'Lee', dateAdded: recent }] };
-    return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) };
+    if (url.indexOf('startAfterId=x') === -1) return ok({ contacts: mk(100, 0), meta: { startAfterId: 'x', startAfter: 123 } });
+    return ok({ contacts: mk(37, 100), meta: { startAfterId: 'y', startAfter: 456 } });
   } });
-  const r = Zeepo.fetchLeads();
-  assert.strictEqual(r.leads.length, 1);
-  assert.strictEqual(r.tasks.length, 1);
-  assert.strictEqual(r.tasks[0].contactName, 'Ann Lee');
-  assert.ok(calls[0].o.headers.Authorization === 'Bearer t');
-  assert.strictEqual(calls[0].o.headers.Version, '2021-07-28');
-  const n = calls.length;
-  const r2 = Zeepo.fetchLeads(); // cached
-  assert.strictEqual(calls.length, n);
-  assert.ok(r2.leads[0].dateAdded instanceof Date);
-  assert.ok(r2.tasks[0].dueDate instanceof Date);
+  const r = Zeepo.fetchContacts();
+  assert.strictEqual(r.contacts.length, 137);
+  assert.strictEqual(calls.length, 2);
+  assert.ok(calls[1].url.indexOf('startAfterId=x&startAfter=123') !== -1);
+  assert.ok(calls[0].url.indexOf('limit=100') !== -1);
+  assert.ok(calls.every(c => c.o.method === 'get' && c.url.indexOf('/tasks') === -1));
+  assert.strictEqual(calls[0].o.headers.Authorization, 'Bearer t');
+  assert.strictEqual(r.contacts[0].id, 'c136'); // newest first
   removeStubs();
 });
 
-test('fetchLeads: no sort params, per-location cache key, task failure tolerated', () => {
+test('stops at 50 pages max', () => {
+  let n = 0;
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => {
+    n++; return ok({ contacts: mk(100, n * 100), meta: { startAfterId: 'x' + n, startAfter: n } });
+  } });
+  const r = Zeepo.fetchContacts();
+  assert.strictEqual(n, 50);
+  assert.strictEqual(r.contacts.length, 5000);
+  assert.strictEqual(r.truncated, true);
+  assert.strictEqual(Zeepo.fetchContacts().truncated, true); // survives cache round-trip
+  assert.strictEqual(n, 50);
+  removeStubs();
+});
+
+test('stops when no meta.startAfterId', () => {
+  let n = 0;
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => {
+    n++; return ok({ contacts: mk(100, 0), meta: {} });
+  } });
+  Zeepo.fetchContacts();
+  assert.strictEqual(n, 1);
+  removeStubs();
+});
+
+test('large result is chunked across cache keys and revived', () => {
+  let n = 0;
+  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L9' }, fetch: () => {
+    n++;
+    const page = mk(100, (n - 1) * 100);
+    page.forEach(c => { c.address1 = 'x'.repeat(400); });
+    return ok(n < 6 ? { contacts: page, meta: { startAfterId: 'x' + n, startAfter: n } } : { contacts: page.slice(0, 5) });
+  } });
+  const r = Zeepo.fetchContacts();
+  assert.strictEqual(r.contacts.length, 505);
+  const count = Number(st.cache['zeepo_v2_L9_n']);
+  assert.ok(count >= 2);
+  for (let i = 0; i < count; i++) {
+    assert.ok(st.cache['zeepo_v2_L9_' + i]);
+    assert.ok(st.cache['zeepo_v2_L9_' + i].length <= 25000);
+  }
+  const calls = n;
+  const r2 = Zeepo.fetchContacts();
+  assert.strictEqual(n, calls);
+  assert.strictEqual(r2.contacts.length, 505);
+  assert.ok(r2.contacts[0].dateAdded instanceof Date);
+  removeStubs();
+});
+
+test('missing chunk in cache falls back to refetch', () => {
+  let n = 0;
+  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => { n++; return ok({ contacts: mk(3, 0) }); } });
+  Zeepo.fetchContacts();
+  delete st.cache['zeepo_v2_L_0'];
+  Zeepo.fetchContacts();
+  assert.strictEqual(n, 2);
+  removeStubs();
+});
+
+test('non-ASCII names round-trip through chunked cache; no startAfter=undefined', () => {
   const urls = [];
-  const recent = new Date(Date.now() - 3600000).toISOString();
-  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L9' }, fetch: (url) => {
+  const st = installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: (url) => {
     urls.push(url);
-    if (url.indexOf('/tasks') !== -1) return { getResponseCode: () => 500, getContentText: () => '' };
-    return { getResponseCode: () => 200, getContentText: () => JSON.stringify(
-      { contacts: [{ id: 'c1', firstName: 'Ann', dateAdded: recent }] }) };
+    if (urls.length === 1) {
+      const page = mk(100, 0);
+      page.forEach(c => { c.firstName = 'José Muñoz ' + c.id; c.address1 = '\u00e9'.repeat(300); });
+      return ok({ contacts: page, meta: { startAfterId: 'x' } });
+    }
+    return ok({ contacts: [] });
   } });
   const origErr = console.error; const logged = [];
   console.error = (...a) => logged.push(a);
   try {
-    const r = Zeepo.fetchLeads();
-    assert.ok(!/sortBy|sortOrder/.test(urls[0]));
-    assert.strictEqual(r.leads.length, 1);
-    assert.strictEqual(r.tasks.length, 0);
-    assert.strictEqual(r.tasksFailed, true);
-    assert.strictEqual(logged.length, 1);
-    assert.ok(st.cache['zeepo_v1_L9']);
-    assert.strictEqual(Zeepo.fetchLeads().tasksFailed, true); // revived from cache
+    const r = Zeepo.fetchContacts();
+    assert.ok(urls[1].indexOf('startAfter=') === -1 || urls[1].indexOf('startAfterId=x') !== -1);
+    assert.ok(!/undefined/.test(urls[1]));
+    assert.ok(Number(st.cache['zeepo_v2_L_n']) >= 2);
+    const r2 = Zeepo.fetchContacts();
+    assert.strictEqual(urls.length, 2);
+    assert.strictEqual(r2.contacts.length, 100);
+    assert.ok(r2.contacts.some(c => c.name.indexOf('José Muñoz') === 0));
+    assert.strictEqual(logged.length, 0);
   } finally { console.error = origErr; removeStubs(); }
+});
+
+test('cache write failure is logged, result still returned', () => {
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(2, 0) }) });
+  global.CacheService = { getScriptCache: () => ({ get: () => null, getAll: () => ({}),
+    putAll: () => { throw new Error('too big'); } }) };
+  const origErr = console.error; const logged = [];
+  console.error = (...a) => logged.push(a);
+  try {
+    assert.strictEqual(Zeepo.fetchContacts().contacts.length, 2);
+    assert.strictEqual(logged.length, 1);
+    assert.strictEqual(logged[0][0], 'Zeepo cache write failed');
+  } finally { console.error = origErr; removeStubs(); }
+});
+
+test('truncated: meta.total larger than fetched; false for complete results (also from cache)', () => {
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(10, 0), meta: { total: 25 } }) });
+  assert.strictEqual(Zeepo.fetchContacts().truncated, true);
+  removeStubs();
+  installStubs({ props: { ZEEPO_TOKEN: 't', ZEEPO_LOCATION_ID: 'L' }, fetch: () => ok({ contacts: mk(10, 0), meta: { total: 10 } }) });
+  assert.strictEqual(Zeepo.fetchContacts().truncated, false);
+  assert.strictEqual(Zeepo.fetchContacts().truncated, false);
+  removeStubs();
 });

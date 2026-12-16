@@ -11,14 +11,25 @@
   main { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
   section { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; }
   h2 { margin:0 0 14px; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-  .row { margin-bottom:20px; } .row:last-child { margin-bottom:0; }
   .label { color:var(--muted); font-size:14px; }
-  .big { font-size:34px; font-weight:700; letter-spacing:-.02em; }
-  .big small { font-size:20px; font-weight:500; color:var(--muted); }
   .sub { font-size:15px; color:var(--muted); margin-top:2px; }
-  .bar { height:10px; background:var(--track); border-radius:6px; overflow:hidden; margin:8px 0 4px; }
-  .bar i { display:block; height:100%; background:var(--accent); border-radius:6px; width:0; }
-  .pct { font-size:14px; color:var(--muted); }
+  .head { display:flex; align-items:baseline; justify-content:space-between; }
+  .head h2 { margin-bottom:10px; }
+  .link { background:none; padding:4px 0; color:var(--accent); font-size:14px; font-weight:600; }
+  .gauges { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .gauge { text-align:center; min-width:0; }
+  .gauge svg { width:100%; max-width:200px; display:block; margin:6px auto 0; overflow:visible; }
+  .gauge .track, .gauge .fill { fill:none; stroke-width:14; stroke-linecap:round; }
+  .gauge .track { stroke:var(--track); }
+  .gauge .fill { stroke:var(--accent); transition:stroke-dasharray .6s ease; }
+  .gauge .val { font-size:clamp(18px, 5.6vw, 26px); font-weight:700; letter-spacing:-.02em; margin-top:-42px; line-height:1.1; position:relative; }
+  .gauge .of { font-size:14px; color:var(--muted); position:relative; }
+  .gauge .pace { stroke:var(--ink); stroke-width:3; stroke-linecap:round; }
+  .pct { font-size:14px; color:var(--accent); font-weight:600; margin-top:6px; }
+  .pct.behind { color:#b7791f; }
+  .pct span { font-weight:500; }
+  .gauge .sub { font-size:14px; }
+  #goalsForm .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   ul { list-style:none; margin:0; padding:0; }
   li { padding:10px 0; border-bottom:1px solid var(--line); font-size:17px; }
   li:last-child { border-bottom:0; }
@@ -43,23 +54,84 @@
   details label { display:flex; align-items:center; gap:12px; padding:10px 0; font-size:17px; }
   details input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); }
   details .hint { color:var(--muted); font-size:13px; margin-left:auto; }
+  [hidden] { display:none !important; }
+  .tabs { display:flex; gap:4px; background:var(--track); border-radius:12px; padding:4px; margin-bottom:16px; }
+  .tabs button { flex:1; background:none; padding:10px; font-weight:600; color:var(--muted); border-radius:9px; }
+  .tabs button.on { background:var(--card); color:var(--ink); }
+  #viewContacts section { padding:16px; }
+  #viewContacts .head h2 { margin-bottom:6px; }
+  input[type=search], input[type=date], #cSearch { width:100%; font:inherit; padding:12px; border:1px solid #d5d9d5; border-radius:10px; background:#fff; }
+  #cSearch { margin:4px 0 12px; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:6px; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chip { flex:none; background:var(--track); color:var(--ink); padding:8px 12px; border-radius:999px; font-size:14px; white-space:nowrap; }
+  .chip.on { background:var(--accent); color:#fff; font-weight:600; }
+  .crow { border-bottom:1px solid var(--line); }
+  .crow:last-child { border-bottom:0; }
+  .crow .line { display:flex; align-items:center; gap:10px; width:100%; background:none; padding:12px 0; text-align:left; border-radius:0; }
+  .crow .nm { flex:1 0 auto; max-width:55%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; font-size:16px; }
+  .crow .ph { color:var(--muted); font-variant-numeric:tabular-nums; font-size:14px; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-left:auto; }
+  .pill { flex:none; font-size:12px; padding:3px 9px; border-radius:999px; background:var(--track); color:var(--ink); white-space:nowrap; }
+  .pill.s-sold { background:#dcebe5; color:var(--accent); font-weight:600; }
+  .pill.s-fu { background:#f8ecd2; color:#b7791f; font-weight:600; }
+  .pill.s-old, .pill.s-blocked { background:#eceeed; color:var(--muted); }
+  .cdet { padding:0 0 14px; font-size:15px; }
+  .cdet a { color:var(--accent); font-weight:600; text-decoration:none; margin-right:14px; }
+  .cdet .meta { color:var(--muted); font-size:14px; margin:4px 0; }
+  .sts { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .sts button { padding:8px 12px; font-size:14px; border-radius:999px; background:var(--track); color:var(--ink); }
+  .sts button.on { background:var(--accent); color:#fff; font-weight:600; }
+  .cdet textarea { margin:6px 0 10px; min-height:80px; }
+  .cdet input[type=date] { width:auto; margin:6px 0 4px; }
+.cdet .err { min-height:0; margin:0 0 6px; }
+  .saved { color:var(--accent); font-size:14px; margin-left:10px; }
+  .more { width:100%; margin-top:10px; }
+  #addForm { margin-top:6px; padding-bottom:10px; border-bottom:1px solid var(--line); }
 </style>
 </head>
 <body>
 <main>
+  <div class="tabs">
+    <button type="button" id="tabToday" class="on">Today</button>
+    <button type="button" id="tabContacts">Contacts</button>
+  </div>
+  <div id="viewToday">
   <section id="goals">
-    <h2 id="monthLabel">Goals</h2>
-    <div class="row">
-      <div class="label">AP Written</div>
-      <div class="big"><span id="apWritten">—</span> <small>/ <span id="apGoal">—</span></small></div>
-      <div class="bar"><i id="apBar"></i></div>
-      <div class="pct" id="apPct"></div>
+    <div class="head">
+      <h2 id="monthLabel">Goals</h2>
+      <button type="button" class="link" id="btnGoals">Edit goals</button>
     </div>
-    <div class="row">
-      <div class="label">Recruits</div>
-      <div class="big"><span id="committed">—</span> <small>/ <span id="recruitGoal">—</span></small></div>
-      <div class="sub" id="licensed">↳ 0 licensed</div>
+    <div class="gauges">
+      <div class="gauge">
+        <div class="label">AP Written</div>
+        <svg viewBox="0 0 200 108" aria-hidden="true"><path class="track" d="M15 100 A85 85 0 0 1 185 100" pathLength="100"/><path class="fill" id="apArc" d="M15 100 A85 85 0 0 1 185 100" pathLength="100" stroke-dasharray="0 100"/><line class="pace" id="apPace" x1="0" y1="0" x2="0" y2="0" visibility="hidden"/></svg>
+        <div class="val" id="apWritten">—</div>
+        <div class="of">of <span id="apGoal">—</span></div>
+        <div class="pct" id="apPct"></div>
+      </div>
+      <div class="gauge">
+        <div class="label">Recruits</div>
+        <svg viewBox="0 0 200 108" aria-hidden="true"><path class="track" d="M15 100 A85 85 0 0 1 185 100" pathLength="100"/><path class="fill" id="recruitArc" d="M15 100 A85 85 0 0 1 185 100" pathLength="100" stroke-dasharray="0 100"/><line class="pace" id="recruitPace" x1="0" y1="0" x2="0" y2="0" visibility="hidden"/></svg>
+        <div class="val" id="committed">—</div>
+        <div class="of">of <span id="recruitGoal">—</span></div>
+        <div class="pct" id="recruitPct"></div>
+        <div class="sub" id="licensed">↳ 0 licensed</div>
+      </div>
     </div>
+
+    <form id="goalsForm" autocomplete="off">
+      <div class="two">
+        <div><label class="label" for="goalAp">AP goal ($)</label>
+          <input type="number" id="goalAp" min="0" step="any" inputmode="decimal"></div>
+        <div><label class="label" for="goalRecruits">Recruit goal</label>
+          <input type="number" id="goalRecruits" min="0" step="1" inputmode="numeric"></div>
+      </div>
+      <div class="err" id="goalsErr"></div>
+      <div class="btns">
+        <button type="button" class="secondary" id="goalsCancel">Cancel</button>
+        <button type="submit" class="primary" id="goalsSave">Save goals</button>
+      </div>
+    </form>
   </section>
 
   <section>
@@ -114,11 +186,35 @@
       <div id="recruitItems"></div>
     </details>
   </section>
+  </div>
+
+  <div id="viewContacts" hidden>
+    <section>
+      <div class="head"><h2>Contacts</h2><button type="button" class="link" id="btnAddContact">+ Add</button></div>
+      <form id="addForm" autocomplete="off">
+        <input type="text" id="aName" placeholder="Name (required)">
+        <input type="text" id="aPhone" placeholder="Phone" inputmode="tel">
+        <input type="text" id="aEmail" placeholder="Email" inputmode="email">
+        <textarea id="aNotes" placeholder="Notes"></textarea>
+        <div class="err" id="addErr"></div>
+        <div class="btns">
+          <button type="button" class="secondary" id="addCancel">Cancel</button>
+          <button type="submit" class="primary" id="addSave" disabled>Save</button>
+        </div>
+      </form>
+      <input type="search" id="cSearch" placeholder="Search name or number…" autocomplete="off">
+      <div class="chips" id="cChips"></div>
+      <div id="cLoading" class="empty">Loading contacts…</div>
+      <div id="cList"></div>
+      <button type="button" class="secondary more" id="cMore" hidden>Show more</button>
+    </section>
+    <div class="warn" id="cWarn" hidden></div>
+  </div>
 </main>
 
 <script>
 (function () {
-  var timer = null, previewSeq = 0, apTouched = false, clientTouched = false;
+  var timer = null, previewSeq = 0, apTouched = false, clientTouched = false, last = null;
   var $ = function (id) { return document.getElementById(id); };
   var run = function () { return google.script.run; };
 
@@ -137,10 +233,11 @@
     $('monthLabel').textContent = (p.monthLabel || '') + ' goals';
     $('apWritten').textContent = money(p.apWritten);
     $('apGoal').textContent = money(p.apGoal);
-    $('apBar').style.width = (p.apPct == null ? 0 : Math.min(100, p.apPct)) + '%';
-    $('apPct').textContent = p.apPct == null ? '—' : Math.round(p.apPct) + '%';
+    last = d;
+    gauge('apArc', 'apPct', 'apPace', p.apPct, p.pacePct);
     $('committed').textContent = p.committed;
     $('recruitGoal').textContent = p.recruitGoal;
+    gauge('recruitArc', 'recruitPct', 'recruitPace', p.recruitPct, p.pacePct);
     $('licensed').textContent = '↳ ' + p.licensed + ' licensed';
 
     fillList('events', d.events, 'No appointments today', function (li, e) {
@@ -170,6 +267,31 @@
     if (!(d.recruits || []).length) { var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No recruits yet this month'; box.appendChild(e); }
   }
 
+  // Fill a half-circle gauge; caps the arc at 100% but shows the real percent.
+  // The pace tick marks where you'd be today if progress were spread evenly over the month.
+  function gauge(arcId, pctId, paceId, pct, pace) {
+    var f = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+    var arc = $(arcId);
+    arc.setAttribute('stroke-dasharray', f + ' 100');
+    arc.style.opacity = f > 0 ? 1 : 0; // hide the round-cap dot at 0%
+
+    var tick = $(paceId), label = $(pctId);
+    label.className = 'pct'; label.textContent = '';
+    if (pct == null || pace == null) { tick.setAttribute('visibility', 'hidden'); label.textContent = '—'; return; }
+    var a = Math.PI * (1 - Math.min(100, pace) / 100); // 0% = left end, 100% = right end
+    var pt = function (r) { return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]; };
+    var p1 = pt(71), p2 = pt(99);
+    tick.setAttribute('x1', p1[0]); tick.setAttribute('y1', p1[1]);
+    tick.setAttribute('x2', p2[0]); tick.setAttribute('y2', p2[1]);
+    tick.setAttribute('visibility', 'visible');
+
+    var behind = Math.round(pct) < pace;
+    label.textContent = Math.round(pct) + '% ';
+    var note = document.createElement('span'); note.textContent = behind ? '· behind pace' : '· on pace';
+    label.appendChild(note);
+    if (behind) label.classList.add('behind');
+  }
+
   function load() {
     run().withSuccessHandler(render).withFailureHandler(function (e) {
       var w = $('warnings'); w.hidden = false; w.textContent = 'Could not load: ' + (e && e.message || e);
@@ -181,6 +303,26 @@
     $(form).classList.toggle('open');
   }
   $('btnPolicy').onclick = function () { toggle('policyForm', 'recruitForm'); $('raw').focus(); };
+
+  function closeGoals() { $('goalsForm').classList.remove('open'); $('goalsErr').textContent = ''; }
+  $('btnGoals').onclick = function () {
+    var f = $('goalsForm');
+    if (f.classList.contains('open')) { closeGoals(); return; }
+    var p = last && last.progress;
+    $('goalAp').value = p && p.apGoal ? p.apGoal : '';
+    $('goalRecruits').value = p && p.recruitGoal ? p.recruitGoal : '';
+    f.classList.add('open'); $('goalAp').focus();
+  };
+  $('goalsCancel').onclick = closeGoals;
+  $('goalsForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var ap = Number($('goalAp').value || 0), rc = Number($('goalRecruits').value || 0);
+    if (!isFinite(ap) || ap < 0 || !isFinite(rc) || rc < 0) { $('goalsErr').textContent = 'Goals must be 0 or more.'; return; }
+    $('goalsSave').disabled = true;
+    run().withSuccessHandler(function () { $('goalsSave').disabled = false; closeGoals(); load(); })
+      .withFailureHandler(function (e) { $('goalsSave').disabled = false; $('goalsErr').textContent = (e && e.message) || String(e); })
+      .saveGoals({ apGoal: ap, recruitGoal: rc });
+  });
   $('btnRecruit').onclick = function () { toggle('recruitForm', 'policyForm'); $('rname').focus(); };
   $('policyCancel').onclick = function () { resetPolicy(); };
   $('recruitCancel').onclick = function () { resetRecruit(); };
@@ -237,6 +379,158 @@
     run().withSuccessHandler(function () { resetRecruit(); load(); })
       .withFailureHandler(function (e) { $('recruitErr').textContent = (e && e.message) || String(e); $('recruitSave').disabled = false; })
       .saveRecruit({ name: name });
+  });
+
+  // ---------- Contacts ----------
+  var C = { all: [], statuses: [], filter: 'All', q: '', limit: 100, open: null, loaded: false, loading: false, draft: null, savedId: null, dirty: false };
+  var CHIPS = [['All', 'All'], ['New', 'New'], ['Appointment Scheduled', 'Appt'], ['Follow up', 'Follow up'], ['Sold', 'Sold'], ['Old', 'Old'], ['Blocked', 'Blocked']];
+
+  function showTab(which) {
+    var c = which === 'contacts';
+    $('viewToday').hidden = c; $('viewContacts').hidden = !c;
+    $('tabToday').classList.toggle('on', !c); $('tabContacts').classList.toggle('on', c);
+    if (c && !C.loaded && !C.loading) loadContacts();
+    if (!c && C.dirty) { C.dirty = false; load(); } // a save/add may have changed Today's priorities
+  }
+  $('tabToday').onclick = function () { showTab('today'); };
+  $('tabContacts').onclick = function () { showTab('contacts'); };
+
+  function cWarn(msgs) {
+    var w = $('cWarn'); w.hidden = !(msgs && msgs.length); w.textContent = (msgs || []).join(' · ');
+  }
+  function loadContacts() {
+    C.loading = true; $('cLoading').hidden = false;
+    run().withSuccessHandler(function (r) {
+      C.loading = false; C.loaded = true; $('cLoading').hidden = true;
+      C.all = (r && r.contacts) || []; C.statuses = (r && r.statuses) || [];
+      cWarn(r && r.warnings); renderContacts();
+    }).withFailureHandler(function (e) {
+      C.loading = false; $('cLoading').hidden = true; cWarn(['Could not load contacts: ' + (e && e.message || e)]);
+    }).getContacts();
+  }
+
+  function digits(s) { return String(s || '').replace(/\D/g, ''); }
+  function matches(c) {
+    if (C.filter !== 'All' && c.status !== C.filter) return false;
+    var q = C.q.trim().toLowerCase(); if (!q) return true;
+    if ((c.name || '').toLowerCase().indexOf(q) >= 0) return true;
+    var qd = digits(q);
+    return qd.length >= 3 && digits(c.phone).indexOf(qd) >= 0;
+  }
+  function statusLabel(c) { if (c.status === 'Appointment Scheduled') return 'Appt'; return c.status === 'Follow up' && c.followUpLabel ? 'Follow up · ' + c.followUpLabel : c.status; }
+  function pillClass(st) {
+    return 'pill' + (st === 'Sold' ? ' s-sold' : st === 'Follow up' ? ' s-fu' : st === 'Old' ? ' s-old' : st === 'Blocked' ? ' s-blocked' : '');
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function renderChips() {
+    var box = $('cChips'); box.textContent = '';
+    var counts = {}; C.all.forEach(function (c) { counts[c.status] = (counts[c.status] || 0) + 1; });
+    CHIPS.forEach(function (ch) {
+      var n = ch[0] === 'All' ? C.all.length : (counts[ch[0]] || 0);
+      var b = el('button', 'chip' + (C.filter === ch[0] ? ' on' : ''), ch[1] + ' ' + n);
+      b.type = 'button';
+      b.onclick = function () { C.filter = ch[0]; C.limit = 100; renderContacts(); };
+      box.appendChild(b);
+    });
+  }
+
+  function renderContacts() {
+    renderChips();
+    var list = $('cList'); list.textContent = '';
+    var ms = C.all.filter(matches);
+    if (!ms.length) list.appendChild(el('div', 'empty', C.loaded ? 'No contacts found' : ''));
+    ms.slice(0, C.limit).forEach(function (c) { list.appendChild(contactRow(c)); });
+    $('cMore').hidden = ms.length <= C.limit;
+    $('cMore').textContent = 'Show ' + Math.min(100, ms.length - C.limit) + ' more';
+  }
+  $('cMore').onclick = function () { C.limit += 100; renderContacts(); };
+  $('cSearch').addEventListener('input', function () { C.q = $('cSearch').value; C.limit = 100; renderContacts(); });
+
+  function contactRow(c) {
+    var row = el('div', 'crow'); row.setAttribute('data-id', c.id);
+    var line = el('button', 'line'); line.type = 'button';
+    line.appendChild(el('span', 'nm', c.name || '(no name)'));
+    line.appendChild(el('span', 'ph', c.phone || ''));
+    line.appendChild(el('span', pillClass(c.status), statusLabel(c)));
+    line.onclick = function () {
+      C.open = C.open === c.id ? null : c.id; C.draft = null; C.savedId = null; renderContacts();
+    };
+    row.appendChild(line);
+    if (C.open === c.id) row.appendChild(contactDetail(c));
+    return row;
+  }
+
+  function contactDetail(c) {
+    var d = C.draft && C.draft.id === c.id ? C.draft : (C.draft = { id: c.id, status: c.status, notes: c.notes || '', followUp: c.followUp || '' });
+    var box = el('div', 'cdet');
+    var links = el('div');
+    if (c.phone) { var a = el('a', null, c.phone); a.href = 'tel:' + c.phone; links.appendChild(a); }
+    if (c.email) { var m = el('a', null, c.email); m.href = 'mailto:' + c.email; links.appendChild(m); }
+    box.appendChild(links);
+    [c.address, c.dob && ('DOB ' + c.dob), c.leadSource, c.addedLabel && ('Added ' + c.addedLabel)].forEach(function (t) {
+      if (t) box.appendChild(el('div', 'meta', t));
+    });
+
+    var sts = el('div', 'sts');
+    var save = el('button', 'primary', 'Save'); save.type = 'button';
+    var fuWrap = el('div'); var fu = el('input'); fu.type = 'date'; fu.value = d.followUp; fuWrap.appendChild(fu);
+    var notes = el('textarea'); notes.value = d.notes; notes.placeholder = 'Notes';
+    function dirty() { return d.status !== c.status || d.notes !== (c.notes || '') || (d.status === 'Follow up' && d.followUp !== (c.followUp || '')); }
+    function sync() { fuWrap.hidden = d.status !== 'Follow up'; save.disabled = !dirty(); }
+    (C.statuses.length ? C.statuses : CHIPS.slice(1).map(function (x) { return x[0]; })).forEach(function (s) {
+      var b = el('button', d.status === s ? 'on' : '', s); b.type = 'button';
+      b.onclick = function () {
+        d.status = s; if (s !== 'Follow up') d.followUp = '';
+        [].forEach.call(sts.children, function (x) { x.classList.toggle('on', x.textContent === s); });
+        fu.value = d.followUp; sync();
+      };
+      sts.appendChild(b);
+    });
+    box.appendChild(sts); box.appendChild(fuWrap);
+    fu.addEventListener('input', function () { d.followUp = fu.value; sync(); });
+    notes.addEventListener('input', function () { d.notes = notes.value; sync(); });
+    box.appendChild(notes);
+    var err = el('div', 'err'); box.appendChild(err);
+    var bar = el('div'); bar.appendChild(save);
+    if (C.savedId === c.id) bar.appendChild(el('span', 'saved', 'Saved'));
+    box.appendChild(bar);
+    save.onclick = function () {
+      save.disabled = true; err.textContent = '';
+      run().withSuccessHandler(function (r) {
+        var i = C.all.indexOf(c); if (i >= 0 && r) C.all[i] = r;
+        if (C.draft && C.draft.id === c.id) C.draft = null;
+        C.savedId = c.id; C.dirty = true; renderContacts();
+      }).withFailureHandler(function (e) { err.textContent = (e && e.message) || String(e); sync(); })
+        .saveContact({ id: c.id, status: d.status, notes: d.notes, followUp: d.status === 'Follow up' ? d.followUp : '' });
+    };
+    sync();
+    return box;
+  }
+
+  function closeAdd() {
+    $('addForm').classList.remove('open');
+    ['aName', 'aPhone', 'aEmail', 'aNotes'].forEach(function (i) { $(i).value = ''; });
+    $('addErr').textContent = ''; $('addSave').disabled = true;
+  }
+  $('btnAddContact').onclick = function () {
+    if ($('addForm').classList.contains('open')) { closeAdd(); return; }
+    $('addForm').classList.add('open'); $('aName').focus();
+  };
+  $('addCancel').onclick = closeAdd;
+  $('aName').addEventListener('input', function () { $('addSave').disabled = !$('aName').value.trim(); });
+  $('addForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('aName').value.trim(); if (!name) return;
+    $('addSave').disabled = true;
+    run().withSuccessHandler(function (r) {
+      if (r) {
+        C.all.unshift(r); C.open = r.id; C.draft = null; C.dirty = true;
+        C.filter = 'All'; C.q = ''; $('cSearch').value = ''; C.limit = 100;
+      }
+      closeAdd(); renderContacts();
+    }).withFailureHandler(function (e) { $('addErr').textContent = (e && e.message) || String(e); $('addSave').disabled = false; })
+      .addContact({ name: name, phone: $('aPhone').value.trim(), email: $('aEmail').value.trim(), notes: $('aNotes').value });
   });
 
   load();

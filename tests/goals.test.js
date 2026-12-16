@@ -43,3 +43,12 @@ test('recruits: committed and licensed count only this month', () => {
 test('monthLabel is full month name', () => {
   assert.strictEqual(monthProgress([], [], settings, now).monthLabel, 'December');
 });
+
+test('pacePct: share of the month elapsed by end of today', () => {
+  const { monthProgress } = require('../src/Goals.js');
+  const pace = (now) => monthProgress([], [], { apGoal: 1, recruitGoal: 1 }, now).pacePct;
+  assert.strictEqual(pace(new Date(2026, 11, 16, 9)), 52);  // 16/31
+  assert.strictEqual(pace(new Date(2026, 11, 1, 0)), 3);    // 1/31
+  assert.strictEqual(pace(new Date(2026, 11, 31, 23)), 100);
+  assert.strictEqual(pace(new Date(2027, 1, 14)), 50);      // Feb, 28 days
+});

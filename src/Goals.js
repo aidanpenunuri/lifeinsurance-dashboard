@@ -37,6 +37,8 @@ function monthProgress(policies, recruits, settings, now) {
     licensed: licensed,
     recruitGoal: recruitGoal,
     recruitPct: GOALS_pct_(committed, recruitGoal),
+    // Where you'd be by the end of today if progress were spread evenly over the month.
+    pacePct: Math.round(now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() * 100),
     monthLabel: GOALS_MONTHS[now.getMonth()]
   };
 }
