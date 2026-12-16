@@ -56,7 +56,9 @@ function installStubs(opts) {
   }; } };
   global.CacheService = { getScriptCache: function () { return {
     get: function (k) { return cache[k] === undefined ? null : cache[k]; },
-    put: function (k, v) { cache[k] = v; }
+    put: function (k, v) { cache[k] = v; },
+    putAll: function (o) { Object.keys(o).forEach(function (k) { cache[k] = o[k]; }); },
+    getAll: function (ks) { var o = {}; ks.forEach(function (k) { if (cache[k] !== undefined) o[k] = cache[k]; }); return o; }
   }; } };
   global.SpreadsheetApp = {
     create: function () { created++; sheets.Sheet1 = []; return ss; },

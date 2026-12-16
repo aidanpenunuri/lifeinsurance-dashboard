@@ -1,11 +1,13 @@
 // Zeepo (GoHighLevel API v2) adapter. Read-only.
-// Field names below are "verify against live API" (contacts, lastActivity, tasks).
+// Field names below are "verify against live API" (contacts paging meta, dateOfBirth, source, address).
 
 var ZEEPO_BASE = 'https://services.leadconnectorhq.com';
 var ZEEPO_VERSION = '2021-07-28';
-var ZEEPO_CACHE_PREFIX = 'zeepo_v1_';
+var ZEEPO_CACHE_PREFIX = 'zeepo_v2_';
 var ZEEPO_CACHE_SECONDS = 300;
-var ZEEPO_TASK_WINDOW_DAYS = 14;
+var ZEEPO_PAGE_LIMIT = 100;
+var ZEEPO_MAX_PAGES = 50;
+var ZEEPO_CHUNK_CHARS = 90000;
 
 function ZEEPO_date_(v) {
   if (v === undefined || v === null || v === '') return null;
@@ -13,23 +15,24 @@ function ZEEPO_date_(v) {
   return isNaN(d) ? null : d;
 }
 
-// verify against live API: contactName, firstName, lastName, dateAdded, lastActivity
+// verify against live API: contactName, firstName, lastName, dateAdded, dateOfBirth, source, address1/city/state/postalCode
 function mapContact(raw) {
   var name = String(raw.contactName ||
     ((raw.firstName || '') + ' ' + (raw.lastName || ''))).trim();
+  var cityState = [raw.city, raw.state].filter(Boolean).join(', ');
+  var tail = [cityState, raw.postalCode].filter(Boolean).join(' ');
+  var address = [raw.address1, tail].filter(Boolean).join(', ');
+  var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw.dateOfBirth || ''));
   return {
     id: raw.id,
     name: name,
-    email: raw.email || '',
     phone: raw.phone || '',
-    dateAdded: ZEEPO_date_(raw.dateAdded),
-    lastContact: ZEEPO_date_(raw.lastActivity)
+    email: raw.email || '',
+    address: address,
+    dob: m ? m[1] : '',
+    leadSource: raw.source || '',
+    dateAdded: ZEEPO_date_(raw.dateAdded)
   };
-}
-
-// verify against live API: tasks[].title, dueDate
-function mapTask(raw, contactName) {
-  return { title: raw.title, dueDate: ZEEPO_date_(raw.dueDate), contactName: contactName };
 }
 
 function ZEEPO_get_(path, token) {
@@ -43,23 +46,33 @@ function ZEEPO_get_(path, token) {
   return JSON.parse(res.getContentText());
 }
 
-function ZEEPO_serialize_(data) {
-  return JSON.stringify(data); // Dates become ISO strings
+function ZEEPO_cacheRead_(cache, prefix) {
+  var n = Number(cache.get(prefix + 'n'));
+  if (!n) return null;
+  var keys = [];
+  for (var i = 0; i < n; i++) keys.push(prefix + i);
+  var got = cache.getAll(keys);
+  var json = '';
+  for (var j = 0; j < n; j++) {
+    if (got[keys[j]] === undefined || got[keys[j]] === null) return null;
+    json += got[keys[j]];
+  }
+  var list = JSON.parse(json);
+  list.forEach(function (c) { c.dateAdded = ZEEPO_date_(c.dateAdded); });
+  return list;
 }
 
-function ZEEPO_revive_(json) {
-  var o = JSON.parse(json);
-  o.leads.forEach(function (l) {
-    l.dateAdded = ZEEPO_date_(l.dateAdded);
-    l.lastContact = ZEEPO_date_(l.lastContact);
-  });
-  o.tasks.forEach(function (t) { t.dueDate = ZEEPO_date_(t.dueDate); });
-  o.tasksFailed = !!o.tasksFailed;
-  return o;
+function ZEEPO_cacheWrite_(cache, prefix, list) {
+  var json = JSON.stringify(list); // Dates become ISO strings
+  var put = {};
+  var n = 0;
+  for (var i = 0; i < json.length; i += ZEEPO_CHUNK_CHARS) put[prefix + (n++)] = json.substr(i, ZEEPO_CHUNK_CHARS);
+  put[prefix + 'n'] = String(n);
+  cache.putAll(put, ZEEPO_CACHE_SECONDS);
 }
 
-// Returns {leads: Lead[], tasks: Task[], tasksFailed: boolean}; throws Error if not configured or API fails.
-function fetchLeads() {
+// Returns {contacts: ZContact[]} newest first; throws Error if not configured or API fails.
+function fetchContacts() {
   var props = PropertiesService.getScriptProperties();
   var token = props.getProperty('ZEEPO_TOKEN');
   var loc = props.getProperty('ZEEPO_LOCATION_ID');
@@ -67,37 +80,31 @@ function fetchLeads() {
   if (!loc) throw new Error('ZEEPO_LOCATION_ID is not set in Script Properties');
 
   var cache = CacheService.getScriptCache();
-  var cacheKey = ZEEPO_CACHE_PREFIX + loc;
-  var hit = cache.get(cacheKey);
-  if (hit) { try { return ZEEPO_revive_(hit); } catch (e) { /* fall through */ } }
+  var prefix = ZEEPO_CACHE_PREFIX + loc + '_';
+  try {
+    var hit = ZEEPO_cacheRead_(cache, prefix);
+    if (hit) return { contacts: hit };
+  } catch (e) { /* fall through to refetch */ }
 
-  // No sortBy/sortOrder params: GHL v2 may reject unknown params (422). We sort locally,
-  // but limit=100 returns the API's default order, so check on first live use that the
-  // newest contacts are included (otherwise add the correct sort param).
-  var body = ZEEPO_get_('/contacts/?locationId=' + encodeURIComponent(loc) + '&limit=100', token);
-  var leads = (body.contacts || []).map(mapContact);
-  leads.sort(function (a, b) {
+  // No sortBy/sortOrder params (GHL v2 may 422); sort locally after paging all contacts.
+  var base = '/contacts/?locationId=' + encodeURIComponent(loc) + '&limit=' + ZEEPO_PAGE_LIMIT;
+  var contacts = [];
+  var path = base;
+  for (var page = 0; page < ZEEPO_MAX_PAGES; page++) {
+    var body = ZEEPO_get_(path, token);
+    var batch = body.contacts || [];
+    batch.forEach(function (raw) { contacts.push(mapContact(raw)); });
+    var meta = body.meta || {}; // verify against live API: meta.startAfterId / meta.startAfter
+    if (batch.length < ZEEPO_PAGE_LIMIT || !meta.startAfterId) break;
+    path = base + '&startAfterId=' + encodeURIComponent(meta.startAfterId) +
+      '&startAfter=' + encodeURIComponent(meta.startAfter);
+  }
+  contacts.sort(function (a, b) {
     return (b.dateAdded ? b.dateAdded.getTime() : 0) - (a.dateAdded ? a.dateAdded.getTime() : 0);
   });
 
-  var cutoff = Date.now() - ZEEPO_TASK_WINDOW_DAYS * 86400000;
-  var tasks = [];
-  var tasksFailed = false;
-  leads.forEach(function (l) {
-    if (!l.dateAdded || l.dateAdded.getTime() < cutoff) return;
-    var tb;
-    try { tb = ZEEPO_get_('/contacts/' + encodeURIComponent(l.id) + '/tasks', token); }
-    catch (e) { console.error('Zeepo tasks failed for contact', l.id, e); tasksFailed = true; return; }
-    (tb.tasks || []).forEach(function (t) {
-      if (t.completed) return;
-      var task = mapTask(t, l.name);
-      if (task.dueDate) tasks.push(task);
-    });
-  });
-
-  var result = { leads: leads, tasks: tasks, tasksFailed: tasksFailed };
-  try { cache.put(cacheKey, ZEEPO_serialize_(result), ZEEPO_CACHE_SECONDS); } catch (e) { /* too big: skip */ }
-  return result;
+  try { ZEEPO_cacheWrite_(cache, prefix, contacts); } catch (e) { /* cache failure is non-fatal */ }
+  return { contacts: contacts };
 }
 
-if (typeof module !== 'undefined') module.exports = { mapContact, mapTask, fetchLeads };
+if (typeof module !== 'undefined') module.exports = { mapContact, fetchContacts };
