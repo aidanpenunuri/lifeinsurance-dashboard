@@ -44,7 +44,7 @@ const stub = (d) => `
       assert.strictEqual(await page.textContent('#apPct'), '10% · behind pace');
       assert.ok(await page.$eval('#apPct', e => e.classList.contains('behind')));
       assert.strictEqual(await page.getAttribute('#apPace', 'visibility'), 'visible');
-      assert.ok(await page.textContent('.gauge .label') === 'Issue Paid Premium');
+      assert.ok(await page.textContent('.gauge .label') === 'AP Written');
       assert.strictEqual(await page.getAttribute('#apArc', 'stroke-dasharray'), '10 100');
       assert.strictEqual(await page.textContent('#recruitPct'), '67% · on pace');
       assert.strictEqual(await page.getAttribute('#recruitArc', 'stroke-dasharray'), '67 100');
