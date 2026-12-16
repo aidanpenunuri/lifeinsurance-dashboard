@@ -3,7 +3,8 @@
 var SHEET_TABS = {
   Policies: ['date', 'client', 'ap', 'raw'],
   Recruits: ['name', 'committedDate', 'licensed'],
-  Settings: ['key', 'value']
+  Settings: ['key', 'value'],
+  Contacts: ['id', 'source', 'name', 'phone', 'email', 'dateAdded', 'status', 'notes', 'followUp', 'updated']
 };
 
 function SHEET_open_() {
@@ -112,5 +113,35 @@ function setRecruitLicensedRow(row, licensed) {
   sh.getRange(row, 3).setValue(!!licensed);
 }
 
+function SHEET_recFromRow_(r) {
+  var v = r.v;
+  return { row: r.row, id: String(v[0]), source: String(v[1]), name: String(v[2]), phone: String(v[3]),
+    email: String(v[4]), dateAdded: SHEET_toDate_(v[5]), status: String(v[6]), notes: String(v[7]),
+    followUp: SHEET_toDate_(v[8]), updated: SHEET_toDate_(v[9]) };
+}
+
+function readContactRecords() {
+  return SHEET_rows_('Contacts').map(SHEET_recFromRow_).filter(function (r) { return r.id !== ''; });
+}
+
+// Writes all 10 columns by id (row found by a fresh read); appends if new.
+function upsertContactRecord(rec) {
+  var sh = SHEET_ensure_().getSheetByName('Contacts');
+  var hit = SHEET_rows_('Contacts').filter(function (r) { return String(r.v[0]) === String(rec.id); })[0];
+  var row = hit ? hit.row : Math.max(sh.getLastRow(), 1) + 1;
+  var updated = new Date();
+  sh.getRange(row, 1, 1, SHEET_TABS.Contacts.length).setValues([[
+    rec.id, rec.source, rec.name || '', rec.phone || '', rec.email || '', rec.dateAdded || '',
+    rec.status || 'New', rec.notes || '', rec.followUp || '', updated]]);
+  return Object.assign({}, rec, { row: row, updated: updated });
+}
+
+function appendManualContact(c) {
+  c = c || {};
+  return upsertContactRecord({ id: 'm-' + Date.now(), source: 'manual', name: c.name || '', phone: c.phone || '',
+    email: c.email || '', dateAdded: new Date(), status: 'New', notes: c.notes || '', followUp: null });
+}
+
 if (typeof module !== 'undefined') module.exports = { setupSheet, readPolicies, readRecruits,
-  readSettings, writeSettings, appendPolicy, appendRecruit, setRecruitLicensedRow };
+  readSettings, writeSettings, appendPolicy, appendRecruit, setRecruitLicensedRow,
+  readContactRecords, upsertContactRecord, appendManualContact };

@@ -7,7 +7,8 @@ test('setupSheet: creates tabs, drops Sheet1, sets time zone, logs tz and URL', 
   const st = installStubs();
   try {
     Sheet.setupSheet();
-    assert.deepStrictEqual(Object.keys(st.sheets).sort(), ['Policies', 'Recruits', 'Settings']);
+    assert.deepStrictEqual(Object.keys(st.sheets).sort(), ['Contacts', 'Policies', 'Recruits', 'Settings']);
+    assert.deepStrictEqual(st.sheets.Contacts[0], ['id', 'source', 'name', 'phone', 'email', 'dateAdded', 'status', 'notes', 'followUp', 'updated']);
     assert.strictEqual(st.getTz(), 'America/New_York');
     assert.ok(st.logs.some(l => /America\/New_York/.test(l)));
     assert.ok(st.logs.some(l => /docs\.google\.com/.test(l)));
@@ -39,5 +40,40 @@ test('writeSettings: updates existing goal rows (any spelling), adds missing one
     Sheet.writeSettings({ apGoal: 30000, recruitGoal: 6 });
     assert.deepStrictEqual(Sheet.readSettings(), { apGoal: 30000, note: 'keep me', recruitGoal: 6 });
     assert.strictEqual(st.sheets.Settings.length, 4); // header + 3 rows, no duplicate apGoal
+  } finally { removeStubs(); }
+});
+
+test('upsertContactRecord: same id twice -> one row, updated values', () => {
+  const st = installStubs();
+  try {
+    Sheet.setupSheet();
+    const base = { id: 'z1', source: 'zeepo', name: 'A', phone: '1', email: 'a@x', dateAdded: new Date(2026, 0, 2),
+      status: 'New', notes: '', followUp: null };
+    Sheet.upsertContactRecord(base);
+    Sheet.upsertContactRecord(Object.assign({}, base, { status: 'Follow up', notes: 'hi', followUp: new Date(2026, 1, 3), row: 99 }));
+    assert.strictEqual(st.sheets.Contacts.length, 2);
+    const recs = Sheet.readContactRecords();
+    assert.strictEqual(recs.length, 1);
+    assert.strictEqual(recs[0].row, 2);
+    assert.strictEqual(recs[0].status, 'Follow up');
+    assert.strictEqual(recs[0].notes, 'hi');
+    assert.strictEqual(recs[0].followUp.getTime(), new Date(2026, 1, 3).getTime());
+    assert.strictEqual(recs[0].dateAdded.getTime(), new Date(2026, 0, 2).getTime());
+    assert.ok(recs[0].updated instanceof Date);
+  } finally { removeStubs(); }
+});
+
+test('appendManualContact: m-id, manual source, New status, returns rec with row', () => {
+  const st = installStubs();
+  try {
+    Sheet.setupSheet();
+    const r = Sheet.appendManualContact({ name: 'Ann' });
+    assert.match(r.id, /^m-\d+$/);
+    assert.strictEqual(r.source, 'manual');
+    assert.strictEqual(r.status, 'New');
+    assert.strictEqual(r.row, 2);
+    assert.strictEqual(r.phone, '');
+    assert.ok(r.dateAdded instanceof Date);
+    assert.strictEqual(Sheet.readContactRecords()[0].name, 'Ann');
   } finally { removeStubs(); }
 });
